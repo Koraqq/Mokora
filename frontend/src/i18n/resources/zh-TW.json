@@ -1047,6 +1047,15 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_1_9": {
+        "title": "天鳳 ID 保護",
+        "tenhou_id_full": "完整顯示天鳳 ID。",
+        "log_ids": "修正日誌會記錄天鳳 ID 的問題，舊的日誌也會自動遮蔽。",
+        "id_display": "修正天鳳 ID 的顯示問題。",
+        "dialogs": "修正更新和公告視窗的一點小問題。",
+        "tenhou_more": "新增天鳳的一些小功能。",
+        "new_games": "可能會有新遊戲加入。"
+      },
       "v0_1_8": {
         "title": "支援天鳳",
         "tenhou": "新增天鳳日麻。",

@@ -1047,6 +1047,15 @@
       "section_planned": "计划更新"
     },
     "entries": {
+      "v0_1_9": {
+        "title": "天凤 ID 保护",
+        "tenhou_id_full": "完整显示天凤 ID。",
+        "log_ids": "修正日志会记录天凤 ID 的问题，旧的日志也会自动遮蔽。",
+        "id_display": "修正天凤 ID 的显示问题。",
+        "dialogs": "修正更新和公告窗口的一点小问题。",
+        "tenhou_more": "新增天凤的一些小功能。",
+        "new_games": "可能会有新游戏加入。"
+      },
       "v0_1_8": {
         "title": "支持天凤",
         "tenhou": "新增天凤日麻。",

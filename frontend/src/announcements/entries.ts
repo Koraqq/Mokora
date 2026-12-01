@@ -62,6 +62,16 @@ export type AnnouncementEntry = {
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
   {
+    id: 'v0_1_9',
+    date: '2026-12-01',
+    version: '0.1.9',
+    notes: {
+      added: ['tenhou_id_full'],
+      fixed: ['log_ids', 'id_display', 'dialogs'],
+      planned: ['tenhou_more', 'new_games'],
+    },
+  },
+  {
     id: 'v0_1_8',
     date: '2026-11-24',
     version: '0.1.8',
