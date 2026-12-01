@@ -1047,6 +1047,15 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_1_9": {
+        "title": "Tenhou ID protection",
+        "tenhou_id_full": "The full Tenhou ID can now be shown.",
+        "log_ids": "Fixed the logs recording the Tenhou ID; old logs are masked automatically too.",
+        "id_display": "Fixed a Tenhou ID display issue.",
+        "dialogs": "Fixed a small issue with the update and announcement windows.",
+        "tenhou_more": "Some smaller Tenhou features.",
+        "new_games": "New games may be added."
+      },
       "v0_1_8": {
         "title": "Tenhou support",
         "tenhou": "Added Tenhou (riichi mahjong).",
