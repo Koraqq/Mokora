@@ -1047,6 +1047,17 @@
       "section_planned": "计划更新"
     },
     "entries": {
+      "v0_1_10": {
+        "title": "登录修正与语言同步",
+        "language_sync": "新增全部账号同步语言。",
+        "notice_languages": "右下角提示新增多国语言。",
+        "login": "修正雀魂账号太久没登录的问题。",
+        "logs": "修正日志会记录的问题。",
+        "installer_bar": "修正安装程序进度条问题。",
+        "updating": "修正更新时的问题。",
+        "tenhou_more": "新增天凤的一些小功能。",
+        "new_games": "可能会有新游戏加入。"
+      },
       "v0_1_9": {
         "title": "天凤 ID 保护",
         "tenhou_id_full": "完整显示天凤 ID。",

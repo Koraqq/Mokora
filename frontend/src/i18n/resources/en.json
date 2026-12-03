@@ -1047,6 +1047,17 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_1_10": {
+        "title": "Login fix and language sync",
+        "language_sync": "All accounts now share the same language.",
+        "notice_languages": "Notifications in the bottom-right corner are now multilingual.",
+        "login": "Fixed an issue with Mahjong Soul accounts that had not been logged in to for a long time.",
+        "logs": "Fixed an issue with what the logs recorded.",
+        "installer_bar": "Fixed an issue with the installer's progress bar.",
+        "updating": "Fixed an issue when updating.",
+        "tenhou_more": "Some smaller Tenhou features.",
+        "new_games": "New games may be added."
+      },
       "v0_1_9": {
         "title": "Tenhou ID protection",
         "tenhou_id_full": "The full Tenhou ID can now be shown.",

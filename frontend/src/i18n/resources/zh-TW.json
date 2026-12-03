@@ -1047,6 +1047,17 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_1_10": {
+        "title": "登入修正與語言同步",
+        "language_sync": "新增全部帳號同步語言。",
+        "notice_languages": "右下角提示新增多國語言。",
+        "login": "修正雀魂帳號太久沒登入的問題。",
+        "logs": "修正日誌會記錄的問題。",
+        "installer_bar": "修正安裝程式進度條問題。",
+        "updating": "修正更新時的問題。",
+        "tenhou_more": "新增天鳳的一些小功能。",
+        "new_games": "可能會有新遊戲加入。"
+      },
       "v0_1_9": {
         "title": "天鳳 ID 保護",
         "tenhou_id_full": "完整顯示天鳳 ID。",
