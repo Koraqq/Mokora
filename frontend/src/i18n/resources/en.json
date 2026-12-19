@@ -1047,6 +1047,14 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_0": {
+        "title": "Launch animation and a foldable side panel",
+        "launch_animation": "Added a launch animation that plays while Mokora loads safely.",
+        "panel_fold": "The information panel on the right can now be folded away.",
+        "logo_spot": "Moved the logo to the left of the Auto button.",
+        "crimson_actions": "Fixed the bot's actions not showing in Bloodshed Skirmish.",
+        "new_games": "New games may be added."
+      },
       "v0_1_10": {
         "title": "Login fix and language sync",
         "language_sync": "All accounts now share the same language.",

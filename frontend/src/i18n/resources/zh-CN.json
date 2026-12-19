@@ -1047,6 +1047,14 @@
       "section_planned": "计划更新"
     },
     "entries": {
+      "v0_2_0": {
+        "title": "开场动画与信息栏收起",
+        "launch_animation": "新增软件安全启动动画。",
+        "panel_fold": "新增右侧的信息栏可以收起。",
+        "logo_spot": "将 Logo 移到按钮的左边。",
+        "crimson_actions": "修复赤羽之战的 BOT 动作不显示的问题。",
+        "new_games": "可能会有新游戏加入。"
+      },
       "v0_1_10": {
         "title": "登录修正与语言同步",
         "language_sync": "新增全部账号同步语言。",
