@@ -1047,6 +1047,16 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_2": {
+        "title": "Security and stability update",
+        "old_logs": "Sign-in information left in old log files is now cleared automatically.",
+        "first_account": "Fixed login data not being fully removed after deleting the first account.",
+        "friend_import": "Fixed the History page possibly failing after importing a friend's incomplete game records.",
+        "ai_update": "Fixed the existing AI disappearing when updating it failed.",
+        "closed_account": "Fixed some features still running in the background after an account was closed.",
+        "pip_switch": "Fixed a game screen possibly disappearing when switching picture-in-picture failed.",
+        "new_games": "New games may be added."
+      },
       "v0_2_1": {
         "title": "Picture-in-picture and new character icons",
         "pip": "Added picture-in-picture, found in the toolbar at the top right of the game screen.",

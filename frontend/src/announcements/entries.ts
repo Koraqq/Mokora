@@ -62,6 +62,15 @@ export type AnnouncementEntry = {
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
   {
+    id: 'v0_2_2',
+    date: '2026-12-22',
+    version: '0.2.2',
+    notes: {
+      fixed: ['old_logs', 'first_account', 'friend_import', 'ai_update', 'closed_account', 'pip_switch'],
+      planned: ['new_games'],
+    },
+  },
+  {
     id: 'v0_2_1',
     date: '2026-12-21',
     version: '0.2.1',
