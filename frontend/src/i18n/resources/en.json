@@ -1047,6 +1047,14 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_3": {
+        "title": "All-new game review",
+        "review_redesign": "Redesigned the game review.",
+        "sanma_grades": "Three-player reviews now show a grade and the kinds of mistakes.",
+        "mora_sanma": "Three-player Mora is slightly stronger.",
+        "yonma_grades": "A grade and the kinds of mistakes for four-player reviews.",
+        "new_games": "New games may be added."
+      },
       "v0_2_2": {
         "title": "Security and stability update",
         "old_logs": "Sign-in information left in old log files is now cleared automatically.",

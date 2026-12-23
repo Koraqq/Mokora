@@ -1047,6 +1047,14 @@
       "section_planned": "计划更新"
     },
     "entries": {
+      "v0_2_3": {
+        "title": "全新对局复盘",
+        "review_redesign": "重新设计对局复盘。",
+        "sanma_grades": "三麻复盘新增评级和失误种类。",
+        "mora_sanma": "三麻 Mora 小幅变强。",
+        "yonma_grades": "四麻复盘的评级和失误种类。",
+        "new_games": "可能会有新游戏加入。"
+      },
       "v0_2_2": {
         "title": "安全性与稳定性更新",
         "old_logs": "自动清除旧日志文件中残留的登录信息。",

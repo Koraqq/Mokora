@@ -62,6 +62,15 @@ export type AnnouncementEntry = {
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
   {
+    id: 'v0_2_3',
+    date: '2026-12-23',
+    version: '0.2.3',
+    notes: {
+      added: ['review_redesign', 'sanma_grades', 'mora_sanma'],
+      planned: ['yonma_grades', 'new_games'],
+    },
+  },
+  {
     id: 'v0_2_2',
     date: '2026-12-22',
     version: '0.2.2',

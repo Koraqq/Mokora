@@ -1047,6 +1047,14 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_2_3": {
+        "title": "全新對局覆盤",
+        "review_redesign": "重新設計對局覆盤。",
+        "sanma_grades": "三麻覆盤新增評級和失誤種類。",
+        "mora_sanma": "三麻 Mora 小幅變強。",
+        "yonma_grades": "四麻覆盤的評級和失誤種類。",
+        "new_games": "可能會有新遊戲加入。"
+      },
       "v0_2_2": {
         "title": "安全性與穩定性更新",
         "old_logs": "自動清除舊紀錄檔中殘留的登入資訊。",
