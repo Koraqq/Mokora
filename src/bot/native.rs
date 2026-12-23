@@ -24,6 +24,8 @@ use async_trait::async_trait;
 use native_bot::engine::{BotAction, Decision, Engine};
 use native_bot::obs::GameLength;
 use serde_json::Value;
+use std::collections::BTreeMap;
+use std::sync::Mutex;
 use tracing::warn;
 
 /// Former name of the original 4-player bot, no longer offered: it is now
@@ -102,7 +104,6 @@ pub fn fingerprint(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
-/// The fingerprint of a built-in model's weights; `None` for another name.
 /// The weights of the built-in model `name` (embedded in Mokora).
 pub fn weights_of(name: &str) -> Option<&'static [u8]> {
     let name = canonical_name(name);
@@ -112,12 +113,17 @@ pub fn weights_of(name: &str) -> Option<&'static [u8]> {
         .map(|(_, _, bytes)| *bytes)
 }
 
+/// The fingerprint of a built-in model's weights; `None` for another name.
+/// Worked out once for each: the weights are tens of MB, and the review asks
+/// for every game it lists.
 pub fn weights_hash(name: &str) -> Option<String> {
-    let name = canonical_name(name);
-    builtin_models()
-        .iter()
-        .find(|(n, _, _)| *n == name)
-        .map(|(_, _, bytes)| fingerprint(bytes))
+    static KNOWN: Mutex<BTreeMap<usize, String>> = Mutex::new(BTreeMap::new());
+    let bytes = weights_of(name)?;
+    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let hash = known
+        .entry(bytes.as_ptr() as usize)
+        .or_insert_with(|| fingerprint(bytes));
+    Some(hash.clone())
 }
 
 /// The built-in models a game can be reviewed with: every one but Yakuman,
@@ -682,6 +688,16 @@ mod tests {
         assert!(err.to_string().contains("4-player only"), "{err}");
         assert!(review_models().iter().all(|(n, _)| !is_yakuman(n)));
         assert_eq!(weights_hash(YAKUMAN_4P), weights_hash(MORA_4P));
+    }
+
+    /// Kept once worked out, and each model's own.
+    #[test]
+    fn a_models_fingerprint_is_worked_out_once() {
+        for name in [MORA_3P, MORA_4P, MORA_3P] {
+            let fresh = fingerprint(weights_of(name).unwrap());
+            assert_eq!(weights_hash(name), Some(fresh));
+        }
+        assert_eq!(weights_hash("no-such-bot"), None);
     }
 
     fn new_bot() -> NativeBot {
