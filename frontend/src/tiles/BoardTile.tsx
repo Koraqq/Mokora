@@ -4,6 +4,7 @@ import { TileFrame } from '@/components/TileFrame'
 import { Mahgen } from '@/components/Mahgen'
 import { useGameStore } from '@/stores/gameStore'
 import { fmtScore, bakazeFor, kyokuLabel, relativeKind, type RelativeKind } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { Breakpoint } from '@/tiles/defaults'
 import './BoardTile.css'
 
@@ -63,10 +64,10 @@ export function BoardTile({ bp }: { bp: Breakpoint }) {
       <div ref={rootRef} className="board-root">
         {game && view && size > 0 ? (
           <div
-            className="board-square"
+            className={cn('board-square', numPlayers === 4 && 'board-square--four')}
             style={{ width: size, height: size, '--board-scale': boardScale } as CSSProperties}
           >
-            {/* dora indicators, top-left */}
+            {/* dora indicators: top-left, or above the player opposite */}
             {view.dora_indicators && (
               <div className="board-dora">
                 <span className="board-dora-label">{t('tile.dora')}</span>
@@ -82,7 +83,7 @@ export function BoardTile({ bp }: { bp: Breakpoint }) {
               return (
                 <div
                   key={seat}
-                  className="board-seat"
+                  className={`board-seat board-seat--${edge}`}
                   style={{ transform: `rotate(${EDGE_ROT[edge]}deg)` }}
                 >
                   {pview.river && (

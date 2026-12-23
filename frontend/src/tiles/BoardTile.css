@@ -11,9 +11,10 @@
  * rows fill DOWNWARD (the first row never shifts), and melds sit beside the hand.
  *
  * Scores live in a central panel (one per seat, placed on that seat's side, à la
- * Majsoul) so they never collide. Dora sits in a top-left panel. The square
- * pixel size is set inline by BoardTile (ResizeObserver) so every percentage
- * below resolves against a known square. Positions/sizes are tunable. */
+ * Majsoul) so they never collide. Dora sits in a top-left panel, or above the
+ * player opposite when there is one. The square pixel size is set inline by
+ * BoardTile (ResizeObserver) so every percentage below resolves against a known
+ * square. Positions/sizes are tunable. */
 
 .board-root {
   width: 100%;
@@ -58,6 +59,15 @@
 }
 .dark .board-dora {
   background: rgba(0, 0, 0, 0.5);
+}
+/* With a player opposite, the corner is where that player's melds go. There the
+   dora is at the top in the middle, as high as a hand's tiles, and that
+   player's hand and melds stand just below it. */
+.board-square--four .board-dora {
+  top: 0.6%;
+  left: 50%;
+  transform: translateX(-50%) scale(calc(var(--board-scale, 1) * 0.86));
+  transform-origin: top center;
 }
 .board-dora-label {
   font-size: 10px;
@@ -108,6 +118,15 @@
   gap: 3px;
   justify-content: flex-end;
   align-items: flex-end;
+}
+
+.board-square--four .board-seat--top .board-seat-hand,
+.board-square--four .board-seat--top .board-seat-melds {
+  bottom: 8.1%;
+}
+/* A fourth row of discards, rare as it is, reaches that hand: it goes on top. */
+.board-square--four .board-seat--top .board-seat-river {
+  z-index: 1;
 }
 
 /* ---- central panel: round info + each seat's score on its side ---- */
