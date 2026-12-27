@@ -16,6 +16,7 @@
 //!   training labels (extractor side).
 //! - [`chankan`] — open the chankan ron window that riichienv-core's mjai
 //!   replay path skips (used by both live engines below).
+//! - [`furiten`] — keep the passed-win flags that path never sets (likewise).
 //! - [`yakuman`] — Yakuman's side here: reads the table for its planner and
 //!   scores wins (the planner itself is the paid module, MokoraPro).
 //! - [`model`] / [`engine`] — candle CNN inference (behind the `infer` feature).
@@ -24,6 +25,7 @@ pub mod action_codec;
 pub mod adapt;
 pub mod chankan;
 pub mod danger;
+pub mod furiten;
 pub mod mjai_compat;
 pub mod obs;
 pub mod replay;

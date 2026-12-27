@@ -53,15 +53,11 @@ pub fn open_on_kakan(state: &mut GameState, kan_actor: u8, pai: &str, seat: u8) 
     let us = &state.players[seat as usize];
     let calc = HandEvaluator::new(us.hand.clone(), us.melds.clone());
     let waits = calc.get_waits_u8();
-    // Own-river furiten only. The live path also consults the missed-agari
-    // flags (temporary / riichi furiten), but `apply_mjai_event` never sets
-    // them — it only ever *clears* `missed_agari_doujun` — so checking them
-    // here would be dead code. The replay path's ordinary discard-ron windows
-    // share the blind spot (`_get_claim_actions_for_player` reads the same
-    // always-false flags): after a declined ron, the engine may offer a ron
-    // the server will not. Autoplay's stray click lands on an empty table and
-    // the next event moves the state on, so the cost stays cosmetic.
-    let furiten = us.discards.iter().any(|&d| waits.contains(&(d / 4)));
+    // The passed-win flags are kept by [`crate::furiten`]: the replay path
+    // itself never sets them.
+    let furiten = us.missed_agari_doujun
+        || us.missed_agari_riichi
+        || us.discards.iter().any(|&d| waits.contains(&(d / 4)));
     let win = !furiten && {
         let cond = Conditions {
             tsumo: false,
@@ -113,9 +109,9 @@ pub fn open_on_kakan_3p(state: &mut GameState3P, kan_actor: u8, pai: &str, seat:
     let us = &state.players[seat as usize];
     let calc = HandEvaluator3P::new(us.hand.clone(), us.melds.clone());
     let waits = calc.get_waits_u8();
-    // Own-river furiten only — the missed-agari flags are never set on the
-    // replay path; see the note in [`open_on_kakan`].
-    let furiten = us.discards.iter().any(|&d| waits.contains(&(d / 4)));
+    let furiten = us.missed_agari_doujun
+        || us.missed_agari_riichi
+        || us.discards.iter().any(|&d| waits.contains(&(d / 4)));
     let win = !furiten && {
         let cond = Conditions {
             tsumo: false,
@@ -248,18 +244,15 @@ mod tests {
         assert!(!open_on_kakan(&mut state, 0, "5s", 1));
     }
 
-    /// Characterization, not aspiration: the missed-agari flags are dead on
-    /// the replay path (`apply_mjai_event` never sets them), so the helper
-    /// deliberately ignores them and the window opens anyway. If Mokora ever
-    /// starts maintaining the flags — an ippatsu-patch-style fixup in the
-    /// tracker, or an upstream riichienv fix — flip this test and put the
-    /// flag checks back into the furiten test above.
+    /// A win let go by (kept by `crate::furiten`) blocks robbing a kan too.
     #[test]
-    fn missed_agari_flags_are_ignored_by_design() {
-        let mut state = game_at_kakan(OUR_HAND);
-        state.players[1].missed_agari_doujun = true;
-        state.players[1].missed_agari_riichi = true;
-        assert!(open_on_kakan(&mut state, 0, "5s", 1));
+    fn a_passed_win_blocks_the_window() {
+        for riichi in [false, true] {
+            let mut state = game_at_kakan(OUR_HAND);
+            state.players[1].missed_agari_doujun = !riichi;
+            state.players[1].missed_agari_riichi = riichi;
+            assert!(!open_on_kakan(&mut state, 0, "5s", 1));
+        }
     }
 
     /// The window must not linger: the rinshan draw after a passed chankan

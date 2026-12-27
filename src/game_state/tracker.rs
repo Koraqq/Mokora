@@ -212,9 +212,15 @@ impl GameTracker {
         dahai_patch: Option<(usize, bool, bool)>,
         opponent_kakan: Option<(u8, String, u8)>,
     ) {
+        let our_seat = self.our_seat;
         if let Some(tg) = self.state.as_mut() {
             match tg {
                 TrackedGame::Four(s) => {
+                    // A win let go by blocks the next ones, which the replay
+                    // path does not keep track of either.
+                    if let Some(seat) = our_seat {
+                        native_bot::furiten::note_4p(s, seat, &ri);
+                    }
                     s.apply_mjai_event(ri);
                     if let Some((actor, tedashi, was_riichi_commit)) = dahai_patch {
                         let p = &mut s.players[actor];
@@ -250,6 +256,9 @@ impl GameTracker {
                     }
                 }
                 TrackedGame::Three(s) => {
+                    if let Some(seat) = our_seat {
+                        native_bot::furiten::note_3p(s, seat, &ri);
+                    }
                     s.apply_mjai_event(ri);
                     if let Some((actor, tedashi, was_riichi_commit)) = dahai_patch {
                         let p = &mut s.players[actor];

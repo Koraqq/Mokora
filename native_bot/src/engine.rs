@@ -229,6 +229,7 @@ impl Engine {
         self.timeline.note_mjai(&ev);
         match &mut self.backend {
             Backend::Four { state, .. } => {
+                crate::furiten::note_4p(state, self.seat, &ev);
                 state.apply_mjai_event(ev);
                 if let Some((actor, pai)) = opponent_kakan {
                     crate::chankan::open_on_kakan(state, actor, &pai, self.seat);
@@ -238,6 +239,7 @@ impl Engine {
             Backend::Three { state, .. } => {
                 let mut ev = ev;
                 sanitize_3p(&mut ev);
+                crate::furiten::note_3p(state, self.seat, &ev);
                 state.apply_mjai_event(ev);
                 if let Some((actor, pai)) = opponent_kakan {
                     crate::chankan::open_on_kakan_3p(state, actor, &pai, self.seat);
