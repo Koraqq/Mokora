@@ -62,6 +62,16 @@ export type AnnouncementEntry = {
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
   {
+    id: 'v0_2_4',
+    date: '2026-12-28',
+    version: '0.2.4',
+    notes: {
+      added: ['riichi_city'],
+      fixed: ['round_count', 'furiten', 'blank_account'],
+      planned: ['riichi_city_full_auto', 'mora_yonma', 'majsoul_steam'],
+    },
+  },
+  {
     id: 'v0_2_3',
     date: '2026-12-23',
     version: '0.2.3',

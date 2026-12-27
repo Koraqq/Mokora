@@ -1047,6 +1047,16 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_4": {
+        "title": "Riichi City support",
+        "riichi_city": "Added Riichi City (Steam only)",
+        "round_count": "Fixed the round shown in the game information being one too many.",
+        "furiten": "Fixed a win by ron sometimes being suggested while in furiten.",
+        "blank_account": "Fixed the game sometimes staying blank after adding an account.",
+        "riichi_city_full_auto": "Full auto for Riichi City.",
+        "mora_yonma": "A stronger four-player Mora.",
+        "majsoul_steam": "The Steam version of Mahjong Soul."
+      },
       "v0_2_3": {
         "title": "All-new game review",
         "review_redesign": "Redesigned the game review.",

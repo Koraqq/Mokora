@@ -1047,6 +1047,16 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_2_4": {
+        "title": "支援麻雀一番街",
+        "riichi_city": "新增麻雀一番街 (限定 Steam)",
+        "round_count": "修正對局資訊的局數多算一局的問題。",
+        "furiten": "修正振聽時仍可能建議榮和的問題。",
+        "blank_account": "修正新增帳號後，遊戲畫面可能一片空白的問題。",
+        "riichi_city_full_auto": "麻雀一番街的全自動。",
+        "mora_yonma": "四麻 Mora 加強。",
+        "majsoul_steam": "新增雀魂 Steam 的版本。"
+      },
       "v0_2_3": {
         "title": "全新對局覆盤",
         "review_redesign": "重新設計對局覆盤。",

@@ -1063,6 +1063,16 @@
       "section_planned": "今後の予定"
     },
     "entries": {
+      "v0_2_4": {
+        "title": "麻雀一番街に対応",
+        "riichi_city": "麻雀一番街を追加しました（Steam 版のみ）",
+        "round_count": "対局情報の局数が 1 局多く表示される問題を修正しました。",
+        "furiten": "フリテンでもロンを勧めることがある問題を修正しました。",
+        "blank_account": "アカウントを追加した後、ゲーム画面が真っ白になることがある問題を修正しました。",
+        "riichi_city_full_auto": "麻雀一番街の全自動。",
+        "mora_yonma": "四麻の Mora の強化。",
+        "majsoul_steam": "雀魂の Steam 版への対応。"
+      },
       "v0_2_3": {
         "title": "対局検討を一新",
         "review_redesign": "対局検討のデザインを一新しました。",
