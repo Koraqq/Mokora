@@ -40,6 +40,11 @@ use views::Bounds;
 /// How long a closing account waits for its capture to stop.
 const CAPTURE_STOP_WAIT: Duration = Duration::from_secs(3);
 
+/// How often an account's views are tried, and how long the browser that
+/// refused them is left to end (longer each time; see `views::check_made`).
+const VIEW_TRIES: u32 = 5;
+const VIEW_RETRY: Duration = Duration::from_millis(600);
+
 /// Where the interface last put an account's game, and whether it wants it
 /// shown (it does not on the settings pages).
 #[derive(Default)]
@@ -222,11 +227,30 @@ impl Hub {
             return Ok(account);
         }
         let (account, spec) = self.prepare(id)?;
-        let app = self.0.app.clone();
-        let made = self.on_main(move || views::create(&app, &spec)).await;
-        if let Err(e) = made.and_then(|r| r.context("creating the account's views")) {
-            self.forget(id);
-            return Err(e);
+        let spec = Arc::new(spec);
+        let mut tries = 0;
+        loop {
+            let (app, spec) = (self.0.app.clone(), spec.clone());
+            let made = self
+                .on_main(move || {
+                    let made = views::create(&app, &spec);
+                    if made.is_err() {
+                        // Whichever of the two there is.
+                        views::destroy(&app, &spec.id);
+                    }
+                    made
+                })
+                .await;
+            let Err(e) = made.and_then(|r| r.context("creating the account's views")) else {
+                break;
+            };
+            tries += 1;
+            if tries == VIEW_TRIES {
+                self.forget(id);
+                return Err(e);
+            }
+            warn!("account {id}: its views were not made, trying again: {e:#}");
+            tokio::time::sleep(VIEW_RETRY * tries).await;
         }
         self.start(&account);
         Ok(account)

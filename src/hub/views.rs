@@ -167,6 +167,8 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
         ui = ui.data_directory(dir.clone());
     }
     let ui = window.add_child(ui, LogicalPosition::new(0.0, 0.0), size)?;
+    #[cfg(windows)]
+    check_made(&ui)?;
     #[cfg(target_os = "linux")]
     super::gtk_layout::adopt(
         &window,
@@ -200,6 +202,8 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
             LogicalPosition::new(PARKED_AT, 0.0),
             LogicalSize::new(800.0, 600.0),
         )?;
+        #[cfg(windows)]
+        check_made(&game)?;
         #[cfg(target_os = "linux")]
         {
             super::gtk_layout::adopt(
@@ -218,6 +222,21 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
         game.show()?;
     }
     Ok(())
+}
+
+/// Whether a view really came to be. WebView2 can refuse one — seen with the
+/// folder of an account just made, while other accounts are open: "the
+/// parameter is incorrect", and fine a moment later — and Tauri only logs
+/// that, leaving an account without a page. Must run on the main thread,
+/// where a request to a view is answered before it returns, or, with no view
+/// there, dropped.
+#[cfg(windows)]
+fn check_made(view: &tauri::Webview) -> tauri::Result<()> {
+    let (there, answer) = std::sync::mpsc::channel();
+    view.with_webview(move |_| {
+        let _ = there.send(());
+    })?;
+    answer.try_recv().map_err(|_| tauri::Error::WebviewNotFound)
 }
 
 /// Take an account's views out of the window for good.
