@@ -262,7 +262,7 @@ function GameInfoCard() {
       </h3>
       {game ? (
         <div className="grid grid-cols-4 gap-2">
-          {field(t('play.round'), wind ? `${wind}${game.kyoku + 1}` : null)}
+          {field(t('play.round'), wind ? `${wind}${game.kyoku}` : null)}
           {field(t('play.honba'), String(game.honba))}
           {field(t('play.kyotaku'), String(game.kyotaku))}
           {field(t('play.seat_wind'), seatWind)}

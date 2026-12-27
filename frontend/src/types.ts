@@ -417,6 +417,7 @@ export type PlayerSnapshot = {
 
 export type GameStateSnapshot = {
   bakaze: 'E' | 'S' | 'W' | 'N'
+  /** 1 to 4, as shown: East 1 is 1. */
   kyoku: number
   honba: number
   kyotaku: number
