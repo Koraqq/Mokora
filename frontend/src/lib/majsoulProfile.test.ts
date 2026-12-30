@@ -44,6 +44,11 @@ describe('recentGames', () => {
     expect(recentGames(games, 1, 10).map((r) => r.id)).toEqual(['d', 'c', 'a'])
     expect(recentGames(games, 1, 2).map((r) => r.id)).toEqual(['d', 'c'])
   })
+
+  it('leaves out the games of another platform, which name no account either', () => {
+    const other = { ...record('x', '2026-10-05T00:00:00Z'), platform: 'riichi_city' as const }
+    expect(recentGames([other, record('a', '2026-10-01T00:00:00Z', 1)], 1, 10).map((r) => r.id)).toEqual(['a'])
+  })
 })
 
 describe('trendOf', () => {

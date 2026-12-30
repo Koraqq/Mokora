@@ -72,6 +72,9 @@ export function showToast(
   const id = idFor(opts)
   return sonnerToast(message, {
     ...opts,
+    // Always said: a toast that takes the place of a sticky one keeps what it
+    // is not told, and would never close.
+    duration: opts.duration ?? DEFAULT_DURATION_MS,
     id,
     className: SEVERITY_BORDER[severity],
     onDismiss: () => syncToastDismissal(id),

@@ -58,6 +58,7 @@ import {
   rankDistribution,
   withCurrentRank,
 } from '@/lib/ptCalc'
+import { cn } from '@/lib/utils'
 import { ALL_PLAYERS, useHistoryStore } from '@/stores/historyStore'
 import type { GameRecord, KyokuMode, Platform, SharedSet } from '@/types'
 
@@ -398,10 +399,12 @@ function FilterCard({
             </Select>
           </Field>
 
-          <Field label={t('history.date_label')}>
-            <div className="flex gap-1">
+          {/* Both columns: a date is cut off in less. */}
+          <Field label={t('history.date_label')} className="md:col-span-2">
+            <div className="grid grid-cols-2 gap-2">
               <Input
                 type="date"
+                className="px-2 text-xs md:text-xs dark:[color-scheme:dark]"
                 value={dateOnly(filter.started_after)}
                 onChange={(e) =>
                   onChange({
@@ -414,6 +417,7 @@ function FilterCard({
               />
               <Input
                 type="date"
+                className="px-2 text-xs md:text-xs dark:[color-scheme:dark]"
                 value={dateOnly(filter.started_before)}
                 onChange={(e) =>
                   onChange({
@@ -432,9 +436,17 @@ function FilterCard({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: React.ReactNode
+}) {
   return (
-    <div className="space-y-1">
+    <div className={cn('space-y-1', className)}>
       <Label className="text-xs">{label}</Label>
       {children}
     </div>

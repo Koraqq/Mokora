@@ -40,13 +40,11 @@ export function RankPieChart({ counts }: { counts: number[] }) {
             nameKey="name"
             cx="50%"
             cy="50%"
-            outerRadius={88}
-            innerRadius={48}
+            outerRadius="54%"
+            innerRadius="30%"
             paddingAngle={2}
-            label={(props) => {
-              const p = props as unknown as { name?: string; pct?: string }
-              return `${p.name ?? ''} ${p.pct ?? ''}%`
-            }}
+            labelLine={false}
+            label={(props) => <RankLabel {...(props as unknown as LabelProps)} />}
           >
             {data.map((_, i) => (
               <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -68,5 +66,36 @@ export function RankPieChart({ counts }: { counts: number[] }) {
         </PieChart>
       </ResponsiveContainer>
     </div>
+  )
+}
+
+type LabelProps = {
+  cx: number
+  cy: number
+  midAngle: number
+  outerRadius: number
+  fill: string
+  name?: string
+  pct?: string
+}
+
+/** Close to its slice and small: the card is narrow in a small window, and
+ *  the chart cuts off what does not fit. */
+function RankLabel({ cx, cy, midAngle, outerRadius, fill, name = '', pct = '' }: LabelProps) {
+  const angle = (-midAngle * Math.PI) / 180
+  const x = cx + (outerRadius + 8) * Math.cos(angle)
+  const y = cy + (outerRadius + 12) * Math.sin(angle)
+  const side = Math.cos(angle)
+  return (
+    <text
+      x={x}
+      y={y}
+      fill={fill}
+      fontSize={12}
+      textAnchor={Math.abs(side) < 0.2 ? 'middle' : side > 0 ? 'start' : 'end'}
+      dominantBaseline="central"
+    >
+      {`${name} ${pct}%`}
+    </text>
   )
 }

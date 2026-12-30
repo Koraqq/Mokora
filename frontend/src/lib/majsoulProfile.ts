@@ -52,7 +52,7 @@ export function isYakumanHan(han: number | null | undefined): boolean {
   return (han ?? 0) >= 13
 }
 
-/** The newest `n` games of the player `accountId` (records from before the
+/** The newest `n` Mahjong Soul games of the player `accountId` (records from before the
  *  account was stored count for every player, as the History page does). */
 export function recentGames(
   records: GameRecord[],
@@ -60,6 +60,7 @@ export function recentGames(
   n: number,
 ): GameRecord[] {
   const mine = records.filter((r) => {
+    if (r.platform !== 'majsoul') return false
     const info = r.match_info
     const id = info && info.platform === 'majsoul' ? info.account_id : null
     return accountId == null || id == null || id === accountId
