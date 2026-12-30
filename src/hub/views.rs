@@ -143,6 +143,7 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
 
     // The interface comes first: views made later paint above it.
     let mut ui = WebviewBuilder::new(ui_label(&spec.id), WebviewUrl::App("index.html".into()))
+        .focused(false)
         .additional_browser_args(&args)
         .initialization_script(format!(
             "window.__MOKORA_ACCOUNT_TABS_FIRST__ = {};",
@@ -187,6 +188,7 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
     if let Some(url) = &spec.game_url {
         let url: tauri::Url = url.parse().map_err(tauri::Error::InvalidUrl)?;
         let mut game = WebviewBuilder::new(game_label(&spec.id), WebviewUrl::External(url))
+            .focused(false)
             .additional_browser_args(&args);
         // WebKitGTK has no DevTools port: the game is read by a script of
         // Mokora's in the page instead (see `capture::webkit`).
@@ -203,7 +205,10 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
             LogicalSize::new(800.0, 600.0),
         )?;
         #[cfg(windows)]
-        check_made(&game)?;
+        {
+            check_made(&game)?;
+            take_focus(&window, &game);
+        }
         #[cfg(target_os = "linux")]
         {
             super::gtk_layout::adopt(
@@ -222,6 +227,17 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
         game.show()?;
     }
     Ok(())
+}
+
+/// Give a view just made the keyboard, as making it would. Not as part of
+/// making it: a window that is minimised or hidden cannot have the focus, and
+/// WebView2's refusal ("the parameter is incorrect") would take the whole view
+/// with it.
+#[cfg(windows)]
+fn take_focus(window: &tauri::Window, view: &tauri::Webview) {
+    if window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true) {
+        let _ = view.set_focus();
+    }
 }
 
 /// Whether a view really came to be. WebView2 can refuse one — seen with the

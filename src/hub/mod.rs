@@ -206,14 +206,46 @@ impl Hub {
         Ok((account, spec))
     }
 
-    /// Open account `id` from the main thread (start-up). Returns the open one
-    /// if it already was.
-    pub fn open_now(&self, id: &str) -> Result<Arc<Account>> {
+    /// Open account `id` from the main thread (start-up) and show it. Views
+    /// that are refused are tried again once the window's loop runs
+    /// ([`Self::open`]); an account that cannot be opened at all ends Mokora,
+    /// with a word on why.
+    pub fn open_first(&self, id: &str) {
+        let Err(e) = self.open_now(id) else {
+            self.show_now(id);
+            return;
+        };
+        warn!("account {id}: not opened at the start, trying again: {e:#}");
+        let (hub, id) = (self.clone(), id.to_string());
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(VIEW_RETRY).await;
+            match hub.open(&id).await {
+                Ok(_) => hub.show_now(&id),
+                Err(e) => {
+                    tracing::error!("account {id} could not be opened: {e:#}");
+                    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                    let app = hub.0.app.clone();
+                    app.clone()
+                        .dialog()
+                        .message(format!("{e:#}"))
+                        .title("Mokora")
+                        .kind(MessageDialogKind::Error)
+                        .show(move |_| app.exit(1));
+                }
+            }
+        });
+    }
+
+    /// Open account `id` from the main thread. Returns the open one if it
+    /// already was.
+    fn open_now(&self, id: &str) -> Result<Arc<Account>> {
         if let Some(account) = self.get(id) {
             return Ok(account);
         }
         let (account, spec) = self.prepare(id)?;
         if let Err(e) = views::create(&self.0.app, &spec) {
+            // Whichever of the two there is.
+            views::destroy(&self.0.app, id);
             self.forget(id);
             return Err(e).context("creating the account's views");
         }

@@ -192,8 +192,7 @@ pub fn run() {
             } else {
                 first.clone()
             };
-            hub.open_now(&id)?;
-            hub.show_now(&id);
+            hub.open_first(&id);
 
             // Reopen the suggestion overlay if it was left enabled. Safe before
             // any game data exists — it renders its empty state and fills in on
