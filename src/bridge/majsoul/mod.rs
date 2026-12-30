@@ -2299,7 +2299,12 @@ impl Bridge for MajsoulBridge {
                     });
                     log.writeln(&line.to_string());
                 }
-                return ParseResult::empty();
+                // What it carries is not known, so the raw frame is treated as
+                // if it were a login.
+                return ParseResult {
+                    redacted: crate::bridge::redact::enabled(),
+                    ..ParseResult::empty()
+                };
             }
         };
 

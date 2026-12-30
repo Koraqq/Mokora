@@ -57,8 +57,8 @@ async fn default_policy_records_only_recognized_exchanges() {
         "the exchange itself must stay vendor-neutral: {row}"
     );
 
-    // Identifiers are kept verbatim — seeing exactly what was sent is the
-    // point, and redaction would re-create the blind spot.
+    // Every parameter is there, in its place; who the player is reads as
+    // `account-1` (`[privacy] redact_credentials` off keeps it verbatim).
     let params = ann["data"]["params"].as_array().expect("params");
     let names: Vec<&str> = params
         .iter()

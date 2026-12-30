@@ -861,7 +861,12 @@ impl WebSocketHandler for ProxyHandler {
                         Err(tungstenite::Error::ConnectionClosed)
                         | Err(tungstenite::Error::AlreadyClosed) => break,
                         Err(e) => {
-                            error!("WebSocket recv error: {e}");
+                            // How the game ends a connection it is done with.
+                            if hung_up(&e) {
+                                debug!("WebSocket ended without a goodbye: {e}");
+                            } else {
+                                error!("WebSocket recv error: {e}");
+                            }
                             match sink.send(Message::Close(None)).await {
                                 Ok(())
                                 | Err(tungstenite::Error::ConnectionClosed)
@@ -986,6 +991,20 @@ impl ProxyHandler {
             parsed: result.parsed.clone(),
             emitted: result.events.len(),
         });
+    }
+}
+
+/// Whether the other side simply dropped the connection.
+fn hung_up(e: &tungstenite::Error) -> bool {
+    use std::io::ErrorKind;
+    use tungstenite::error::ProtocolError;
+    match e {
+        tungstenite::Error::Protocol(ProtocolError::ResetWithoutClosingHandshake) => true,
+        tungstenite::Error::Io(e) => matches!(
+            e.kind(),
+            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe
+        ),
+        _ => false,
     }
 }
 

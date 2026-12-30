@@ -217,7 +217,8 @@ async fn watch(hub: Hub, account: Arc<Account>) {
         }
         info!(
             "accounts: logged in as {} ({})",
-            identity.nickname, identity.account_id
+            identity.nickname,
+            crate::bridge::redact::account_id(identity.account_id)
         );
         hub.update_title();
         if hub.is_duplicate(&account.id, identity.account_id) {

@@ -72,7 +72,19 @@ impl InspectorWriter {
     /// Record one entry. Best-effort: failures in either the file write
     /// or the broadcast are swallowed so emit-site code stays simple
     /// (the inspector is observability, not an authoritative store).
-    pub fn record(&self, entry: InspectorEntry) {
+    ///
+    /// HTTP traffic is masked here, for every backend (see
+    /// `bridge::redact`); a frame's bridge has masked it already.
+    pub fn record(&self, mut entry: InspectorEntry) {
+        if let InspectorEntry::Http { exchange, .. } = &mut entry {
+            let masked = serde_json::to_value(&*exchange)
+                .ok()
+                .and_then(|v| crate::bridge::redact::redact(&v))
+                .and_then(|v| serde_json::from_value(v).ok());
+            if let Some(masked) = masked {
+                *exchange = masked;
+            }
+        }
         if let Ok(mut f) = self.inner.file.lock() {
             if serde_json::to_writer(&mut *f, &entry).is_ok() {
                 let _ = f.write_all(b"\n");

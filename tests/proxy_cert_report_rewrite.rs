@@ -183,6 +183,8 @@ async fn wait_until_listening(port: u16) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_report_that_leaves_describes_the_origin_not_mokora() {
+    // Read from the timeline byte for byte, so nothing on it may be masked.
+    mokora::bridge::redact::set_enabled(false);
     let tmp = TempDir::new().expect("tempdir");
     let session =
         Arc::new(Session::init(&tmp.path().join("logs"), "info", "info", &[]).expect("session"));
