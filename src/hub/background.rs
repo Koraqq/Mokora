@@ -190,27 +190,42 @@ impl Hub {
                 if hub.0.quitting.load(Ordering::SeqCst) {
                     break;
                 }
-                let Some(window) = hub.0.app.get_window(views::MAIN) else {
-                    continue;
-                };
-                let out_of_sight = window.is_minimized().unwrap_or(false)
-                    || !window.is_visible().unwrap_or(true);
                 let general = hub.general().await;
                 let in_game = hub.any_in_game().await;
-
-                if !general.keep_running_on_close && !out_of_sight {
-                    let _ = hub.0.app.remove_tray_by_id(TRAY_ID);
-                }
-
-                let rest = decide_rest(general.idle_power_saving, out_of_sight, in_game);
-                // A game out of sight keeps being told it is visible; otherwise
-                // only a change is acted on.
-                if rest != resting || (out_of_sight && in_game) {
-                    views::set_games_visible(&hub.0.app, !rest);
-                    resting = rest;
+                // On the main thread, and awaited: asked from here, a window
+                // that is busy would hold this worker, and with it the timers
+                // and connections of every game.
+                let for_window = hub.clone();
+                if let Ok(now) = hub
+                    .on_main(move || for_window.look_at_window(&general, in_game, resting))
+                    .await
+                {
+                    resting = now;
                 }
             }
         });
+    }
+
+    /// One look of [`Self::watch_window`]: whether the games rest from now on.
+    /// On the main thread.
+    fn look_at_window(&self, general: &GeneralConfig, in_game: bool, resting: bool) -> bool {
+        let Some(window) = self.0.app.get_window(views::MAIN) else {
+            return resting;
+        };
+        let out_of_sight =
+            window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true);
+
+        if !general.keep_running_on_close && !out_of_sight {
+            let _ = self.0.app.remove_tray_by_id(TRAY_ID);
+        }
+
+        let rest = decide_rest(general.idle_power_saving, out_of_sight, in_game);
+        // A game out of sight keeps being told it is visible; otherwise only a
+        // change is acted on.
+        if rest != resting || (out_of_sight && in_game) {
+            views::set_games_visible(&self.0.app, !rest);
+        }
+        rest
     }
 }
 

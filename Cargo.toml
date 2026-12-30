@@ -154,3 +154,9 @@ opt-level = 3
 [profile.release]
 lto = "thin"
 strip = true
+
+# The window libraries with later fixes for freezes on Windows carried over
+# (see `vendor/README.md`).
+[patch.crates-io]
+tao = { path = "vendor/tao" }
+tauri-runtime-wry = { path = "vendor/tauri-runtime-wry" }
