@@ -1063,6 +1063,20 @@
       "section_planned": "今後の予定"
     },
     "entries": {
+      "v0_2_5": {
+        "title": "雀魂 Steam 版に対応",
+        "majsoul_steam": "雀魂 Steam 版を追加しました。",
+        "steam_connection": "Steam 版の接続方式を選べるようになりました。",
+        "required_update": "今後、セキュリティ上の問題が見つかった場合は、更新するまで使用できなくなります。",
+        "old_installers": "旧バージョンのインストーラーを削除しました。",
+        "crash": "一部の状況で Mokora が突然クラッシュする問題を修正しました。",
+        "settings_redesign": "複雑だった設定画面とアカウント追加画面を作り直しました。",
+        "recent_games": "最近の対局の記録に関する問題を修正しました。",
+        "cut_text": "日付と円グラフの文字が途切れる問題を修正しました。",
+        "log_masking": "ログファイルではアカウント ID、メールアドレス、電話番号を伏せるようになりました。",
+        "steam_full_auto": "雀魂 Steam 版と麻雀一番街のフルオート。",
+        "mora_yonma": "四麻 Mora の強化。"
+      },
       "v0_2_4": {
         "title": "麻雀一番街に対応",
         "riichi_city": "麻雀一番街を追加しました（Steam 版のみ）",

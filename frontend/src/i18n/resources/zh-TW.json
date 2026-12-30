@@ -1047,6 +1047,20 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_2_5": {
+        "title": "支援雀魂 Steam 版",
+        "majsoul_steam": "新增雀魂 Steam 版。",
+        "steam_connection": "Steam 版可選擇連線方式。",
+        "required_update": "之後遇到安全性問題時，會要求強制更新後才能使用。",
+        "old_installers": "移除舊版安裝檔。",
+        "crash": "修正部分情況下 Mokora 會突然崩潰的問題。",
+        "settings_redesign": "重新設計設定頁和新增帳號太複雜的問題。",
+        "recent_games": "修正最近對局的紀錄問題。",
+        "cut_text": "修正日期和圓餅圖文字被切掉的問題。",
+        "log_masking": "紀錄檔會遮蔽帳號 ID、信箱和電話。",
+        "steam_full_auto": "雀魂 Steam 版和麻雀一番街的全自動。",
+        "mora_yonma": "四麻 Mora 加強。"
+      },
       "v0_2_4": {
         "title": "支援麻雀一番街",
         "riichi_city": "新增麻雀一番街 (限定 Steam)",

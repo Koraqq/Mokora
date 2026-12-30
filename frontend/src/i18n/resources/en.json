@@ -1047,6 +1047,20 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_5": {
+        "title": "Mahjong Soul on Steam",
+        "majsoul_steam": "Added the Steam version of Mahjong Soul.",
+        "steam_connection": "The Steam version lets you choose how it connects.",
+        "required_update": "If a security problem is found in the future, Mokora will require an update before it can be used.",
+        "old_installers": "Removed the installers of old versions.",
+        "crash": "Fixed Mokora suddenly crashing in some situations.",
+        "settings_redesign": "Redesigned the settings page and adding an account, which were too complicated.",
+        "recent_games": "Fixed problems with the record of recent games.",
+        "cut_text": "Fixed dates and pie chart labels being cut off.",
+        "log_masking": "Log files now mask account IDs, e-mail addresses and phone numbers.",
+        "steam_full_auto": "Full auto for the Steam version of Mahjong Soul and for Riichi City.",
+        "mora_yonma": "A stronger four-player Mora."
+      },
       "v0_2_4": {
         "title": "Riichi City support",
         "riichi_city": "Added Riichi City (Steam only)",
