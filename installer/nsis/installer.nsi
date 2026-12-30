@@ -530,6 +530,31 @@ Function .onInit
     Call RestorePreviousInstallLocation
   ${EndIf}
 
+  ; Mokora: an older version does not go over a newer one. Only while the
+  ; newer program is there: once it is uninstalled (or its files are gone),
+  ; any version installs.
+  Push $R0
+  Push $R1
+  Push $R2
+  ReadRegStr $R0 SHCTX "${UNINSTKEY}" "DisplayVersion"
+  ReadRegStr $R1 SHCTX "${MANUPRODUCTKEY}" ""
+  ReadRegStr $R2 SHCTX "${UNINSTKEY}" "MainBinaryName"
+  ${IfThen} $R2 == "" ${|} StrCpy $R2 "${MAINBINARYNAME}.exe" ${|}
+  ${If} $R0 != ""
+  ${AndIf} $R1 != ""
+  ${AndIf} ${FileExists} "$R1\$R2"
+    nsis_tauri_utils::SemverCompare "${VERSION}" $R0
+    Pop $R2
+    ${If} $R2 = -1
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(newerVersionStays)" /SD IDOK
+      SetErrorLevel 3
+      Quit
+    ${EndIf}
+  ${EndIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
+
 
   !if "${INSTALLMODE}" == "both"
     !insertmacro MULTIUSER_INIT
