@@ -150,6 +150,18 @@ pub(crate) fn back_up_unreadable(path: &Path) -> Option<PathBuf> {
     Some(target)
 }
 
+/// Said on the console before there is a log, in the log from then on: an
+/// account opened later must not wait for a console no one reads.
+macro_rules! say {
+    ($($words:tt)*) => {
+        if tracing::dispatcher::has_been_set() {
+            tracing::info!($($words)*);
+        } else {
+            eprintln!($($words)*);
+        }
+    };
+}
+
 /// Load and parse the config. Returns the parsed `AppConfig` and the
 /// path it was loaded from (so callers can persist updates back to the
 /// same file via `commands::update_config`).
@@ -161,7 +173,7 @@ pub fn load_config(cli_path: Option<&Path>) -> (AppConfig, PathBuf) {
     let path = match resolve_config_path(cli_path) {
         ResolvedPath::Existing(p) => p,
         ResolvedPath::Missing(target) => {
-            eprintln!(
+            say!(
                 "No config file found, writing defaults to: {}",
                 target.display()
             );
@@ -173,7 +185,7 @@ pub fn load_config(cli_path: Option<&Path>) -> (AppConfig, PathBuf) {
                     if let Some(user_cfg) = crate::util::user_config_root() {
                         let fallback = user_cfg.join("config.toml");
                         if fallback != target {
-                            eprintln!(
+                            say!(
                                 "Write to {} failed: {e}. Retrying at {}",
                                 target.display(),
                                 fallback.display()
@@ -181,20 +193,20 @@ pub fn load_config(cli_path: Option<&Path>) -> (AppConfig, PathBuf) {
                             match write_default_config(&fallback) {
                                 Ok(()) => fallback,
                                 Err(e2) => {
-                                    eprintln!(
+                                    say!(
                                         "Failed to write default config: {e2}, using in-memory defaults"
                                     );
                                     return (AppConfig::default(), fallback);
                                 }
                             }
                         } else {
-                            eprintln!(
+                            say!(
                                 "Failed to write default config: {e}, using in-memory defaults"
                             );
                             return (AppConfig::default(), target);
                         }
                     } else {
-                        eprintln!("Failed to write default config: {e}, using in-memory defaults");
+                        say!("Failed to write default config: {e}, using in-memory defaults");
                         return (AppConfig::default(), target);
                     }
                 }
@@ -202,14 +214,14 @@ pub fn load_config(cli_path: Option<&Path>) -> (AppConfig, PathBuf) {
         }
     };
 
-    eprintln!("Loading config from: {}", path.display());
+    say!("Loading config from: {}", path.display());
 
     let mut cfg = match std::fs::read_to_string(&path) {
         Ok(content) => match toml::from_str::<AppConfig>(&content) {
             Ok(config) => config,
             Err(e) => {
                 let kept = back_up_unreadable(&path);
-                eprintln!(
+                say!(
                     "Failed to parse config: {e}, using defaults{}",
                     kept.map(|k| format!(" (the file is kept as {})", k.display()))
                         .unwrap_or_default()
@@ -218,7 +230,7 @@ pub fn load_config(cli_path: Option<&Path>) -> (AppConfig, PathBuf) {
             }
         },
         Err(e) => {
-            eprintln!("Failed to read config: {e}, using defaults");
+            say!("Failed to read config: {e}, using defaults");
             AppConfig::default()
         }
     };

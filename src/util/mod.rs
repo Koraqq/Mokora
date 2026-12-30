@@ -230,17 +230,42 @@ pub fn user_subdir(name: &str) -> Option<PathBuf> {
 /// 1. Absolute path → used as-is
 /// 2. `<exe_dir>/<configured>` if it exists
 /// 3. When the data lives in the user dir ([`data_in_user_dir`]):
-///    `<user_data_root>/<configured>` (writable XDG location). The working
-///    directory is not looked at — an installed app is started from anywhere,
-///    and a `logs/` that happens to be there is not Mokora's.
-/// 4. Otherwise `<cwd>/<configured>` if it exists, else `<exe_dir>/<configured>`
-///    (falling back to `<cwd>/<configured>` if the executable path is
-///    unavailable). The caller is responsible for creating the directory.
+///    `<user_data_root>/<configured>` (writable XDG location).
+/// 4. `<cwd>/<configured>` if it exists, for a build run from its source tree
+///    ([`in_source_tree`]) only: a packaged Mokora is started from anywhere,
+///    and a `logs/` that happens to be there (`System32\logs`) is not its own.
+/// 5. Otherwise `<exe_dir>/<configured>` (falling back to `<cwd>/<configured>`
+///    if the executable path is unavailable). The caller is responsible for
+///    creating the directory.
 pub fn resolve_dir(configured: &Path) -> PathBuf {
-    resolve_dir_inner(configured, data_in_user_dir(), user_config_root())
+    resolve_dir_inner(
+        configured,
+        data_in_user_dir(),
+        user_config_root(),
+        in_source_tree().then(PathBuf::new),
+    )
 }
 
-fn resolve_dir_inner(configured: &Path, in_user_dir: bool, user_root: Option<PathBuf>) -> PathBuf {
+/// Whether this program was built here and is run from its source tree
+/// (`cargo run`): the working directory holds the `target` folder it is in.
+fn in_source_tree() -> bool {
+    std::env::current_dir()
+        .ok()
+        .zip(std::env::current_exe().ok())
+        .is_some_and(|(cwd, exe)| built_in(&cwd, &exe))
+}
+
+fn built_in(cwd: &Path, exe: &Path) -> bool {
+    exe.strip_prefix(cwd).is_ok_and(|rest| rest.starts_with("target"))
+}
+
+/// `cwd` is the working directory, when it may be looked at.
+fn resolve_dir_inner(
+    configured: &Path,
+    in_user_dir: bool,
+    user_root: Option<PathBuf>,
+    cwd: Option<PathBuf>,
+) -> PathBuf {
     if configured.is_absolute() {
         return configured.to_path_buf();
     }
@@ -261,12 +286,11 @@ fn resolve_dir_inner(configured: &Path, in_user_dir: bool, user_root: Option<Pat
         }
     }
 
-    let cwd_candidate = configured.to_path_buf();
-    if cwd_candidate.exists() {
-        return cwd_candidate;
+    if let Some(found) = cwd.map(|dir| dir.join(configured)).filter(|p| p.exists()) {
+        return found;
     }
 
-    exe_candidate.unwrap_or(cwd_candidate)
+    exe_candidate.unwrap_or_else(|| configured.to_path_buf())
 }
 
 /// Extension for [`std::process::Command`] that stops Windows from briefly
@@ -359,7 +383,7 @@ mod tests {
     #[test]
     fn appimage_routes_relative_path_to_user_config() {
         let user_root = PathBuf::from("/home/u/.config/mokora");
-        let resolved = resolve_dir_inner(Path::new("./logs"), true, Some(user_root.clone()));
+        let resolved = resolve_dir_inner(Path::new("./logs"), true, Some(user_root.clone()), None);
         assert_eq!(resolved, user_root.join("logs"));
     }
 
@@ -379,6 +403,7 @@ mod tests {
             Path::new("/var/log/mokora"),
             true,
             Some(PathBuf::from("/home/u/.config/mokora")),
+            None,
         );
         assert_eq!(resolved, PathBuf::from("/var/log/mokora"));
     }
@@ -392,8 +417,27 @@ mod tests {
             Path::new("./nonexistent-xyz"),
             false,
             Some(user_root.clone()),
+            None,
         );
         assert!(!resolved.starts_with(&user_root));
+    }
+
+    /// Started from a folder that happens to hold a `logs` of its own
+    /// (`C:\Windows\System32`), a packaged Mokora leaves it alone.
+    #[test]
+    fn a_folder_it_was_started_from_is_its_own_only_in_the_source_tree() {
+        let elsewhere = tempfile::tempdir().unwrap();
+        std::fs::create_dir(elsewhere.path().join("cwd-logs")).unwrap();
+        let there = elsewhere.path().join("cwd-logs");
+        let name = Path::new("cwd-logs");
+        assert_ne!(resolve_dir_inner(name, false, None, None), there);
+        let cwd = Some(elsewhere.path().to_path_buf());
+        assert_eq!(resolve_dir_inner(name, false, None, cwd), there);
+
+        let repo = Path::new("/src/mokora");
+        assert!(built_in(repo, Path::new("/src/mokora/target/release/mokora")));
+        assert!(!built_in(repo, Path::new("/src/mokora/dist/Mokora/mokora")));
+        assert!(!built_in(Path::new("/windows/system32"), Path::new("/apps/mokora")));
     }
 
     #[test]
@@ -401,7 +445,7 @@ mod tests {
         // Regression: `./logs` joined with absolute exe-parent used to keep
         // the literal `./` component, producing paths like
         // `/home/.../mokora/./logs/...` that surfaced in the UI as broken.
-        let resolved = resolve_dir_inner(Path::new("./logs"), false, None);
+        let resolved = resolve_dir_inner(Path::new("./logs"), false, None, None);
         let s = resolved.to_string_lossy();
         assert!(!s.contains("/./"), "got: {s}");
         assert!(!s.contains("\\.\\"), "got: {s}");

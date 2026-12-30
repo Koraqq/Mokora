@@ -42,6 +42,9 @@ pub fn init(
 /// why. Call once, after [`init`].
 pub fn install_panic_hook() {
     let previous = std::panic::take_hook();
+    // Only a console is written to directly: a pipe no one reads would keep
+    // the panicking thread there (see `Session::init`).
+    let console = std::io::IsTerminal::is_terminal(&std::io::stderr());
     std::panic::set_hook(Box::new(move |info| {
         let location = info
             .location()
@@ -55,7 +58,9 @@ pub fn install_panic_hook() {
             payload_text(info.payload()),
             std::backtrace::Backtrace::force_capture()
         );
-        previous(info);
+        if console {
+            previous(info);
+        }
     }));
 }
 
@@ -72,6 +77,48 @@ fn payload_text(payload: &(dyn std::any::Any + Send)) -> String {
 #[cfg(test)]
 mod tests {
     use super::payload_text;
+
+    const TALK_TO: &str = "MOKORA_TEST_TALK_TO";
+
+    /// The other half of the test below, in a process of its own.
+    #[test]
+    fn talks_a_lot() {
+        let Some(dir) = std::env::var_os(TALK_TO) else { return };
+        let _session = super::init(dir.as_ref(), "info", "info", &[]).unwrap();
+        super::install_panic_hook();
+        for n in 0..5000 {
+            tracing::info!("line {n} of far more than a pipe holds");
+        }
+        let _ = std::thread::spawn(|| panic!("said in the log")).join();
+    }
+
+    /// Started by a program that takes Mokora's error output and never reads
+    /// it: the log goes on, and so does everything that logs.
+    #[test]
+    fn an_output_no_one_reads_holds_nothing_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "logger::tests::talks_a_lot", "--nocapture"])
+            .env(TALK_TO, dir.path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let ended = loop {
+            match child.try_wait().unwrap() {
+                None if std::time::Instant::now() < until => {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                ended => break ended,
+            }
+        };
+        let _ = child.kill();
+        assert!(ended.is_some_and(|s| s.success()), "it hangs: {ended:?}");
+        let run = std::fs::read_dir(dir.path()).unwrap().next().unwrap().unwrap();
+        let log = std::fs::read_to_string(run.path().join("all.log")).unwrap();
+        assert!(log.contains("line 4999 of") && log.contains("said in the log"));
+    }
 
     #[test]
     fn panic_payloads_are_read_as_text() {

@@ -92,6 +92,9 @@ impl LogTarget {
     }
 }
 
+/// How many lines may wait for the console.
+const CONSOLE_BACKLOG: usize = 1024;
+
 /// Active logging session. Holds the session directory, registered binary
 /// loggers, and tracing-appender worker guards (must stay alive for log
 /// flushing).
@@ -128,7 +131,16 @@ impl Session {
         let mut guards: Vec<WorkerGuard> = Vec::new();
         let mut layers: Vec<Box<dyn Layer<Registry> + Send + Sync>> = Vec::new();
 
-        // Console (stderr): env-controlled level, ANSI on.
+        // Console (stderr): env-controlled level, ANSI on. Written by a thread
+        // of its own, lines dropped when it falls behind: a program that
+        // started Mokora with a pipe there and does not read it would
+        // otherwise stop every thread that logs, the window's included.
+        let (console, console_guard) = tracing_appender::non_blocking::NonBlockingBuilder::default()
+            .buffered_lines_limit(CONSOLE_BACKLOG)
+            .lossy(true)
+            .thread_name("console-log")
+            .finish(std::io::stderr());
+        guards.push(console_guard);
         let env_filter = quiet_protocol_noise(
             EnvFilter::try_from_default_env()
                 .or_else(|_| EnvFilter::try_new(default_level))
@@ -140,7 +152,7 @@ impl Session {
                 .with_target(true)
                 .with_file(true)
                 .with_line_number(true)
-                .with_writer(std::io::stderr)
+                .with_writer(console)
                 .with_filter(env_filter)
                 .boxed(),
         );
