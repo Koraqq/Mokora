@@ -195,13 +195,18 @@ impl BotManager {
         self.handle_tracked(TrackedEvent {
             event,
             can_act: None,
+            asked_in: None,
         })
         .await
     }
 
     /// Drive one tracked event through the manager.
     pub async fn handle_tracked(&mut self, tracked: TrackedEvent) -> Result<()> {
-        let TrackedEvent { event, can_act } = tracked;
+        let TrackedEvent {
+            event,
+            can_act,
+            asked_in,
+        } = tracked;
         // Kyoku/game boundaries clear the one-shot reach-echo drop: a lost
         // declaration never produces the echo it was waiting for, so the flag
         // must not survive into the next hand and eat a real reach there.
@@ -286,6 +291,17 @@ impl BotManager {
         // the autoplay manager re-reads on every response.
         let autoplay_enabled = self.config.read().await.autoplay.enabled;
         let our_seat = self.actor_id;
+        let is_over = || asked_in.as_ref().is_some_and(|w| w.is_over());
+
+        // The bot has fallen behind the table (a busy computer) and this
+        // decision is gone. Thinking about it would only make the next answer
+        // late too, so the event waits to be given with the next one. Only
+        // while autoplay needs the answer in time: otherwise every decision's
+        // advice is worth having.
+        if autoplay_enabled && self.opens_a_window(&event) && is_over() {
+            info!("bot manager: a decision was over before the bot got to it; skipped");
+            return Ok(());
+        }
 
         let batch = std::mem::take(&mut self.pending);
         let started = Instant::now();
@@ -337,7 +353,7 @@ impl BotManager {
         // from the runner's view (`drop_next_own_reach`) so it isn't a second
         // reach.
         let mut did_reach_followup = false;
-        if autoplay_enabled {
+        if autoplay_enabled && !is_over() {
             if let MjaiEvent::Reach { pai: None, .. } = &resp.action {
                 if let Some(seat) = our_seat {
                     let reach_ev = MjaiEvent::Reach {
@@ -397,6 +413,7 @@ impl BotManager {
         }
         // MjaiEvent::None still goes on the bus — downstream consumers
         // decide whether to render. Centralizes the "skip" decision.
+        resp.asked_in = asked_in;
         let _ = self.out_tx.send(resp);
 
         if matches!(event, MjaiEvent::EndGame { .. }) {
@@ -825,6 +842,7 @@ mod tests {
                 Ok(BotResponse {
                     action: MjaiEvent::None,
                     meta: None,
+                    asked_in: None,
                 })
             } else {
                 Ok(q.remove(0))
@@ -966,7 +984,43 @@ mod tests {
     }
 
     fn tracked(event: MjaiEvent, can_act: Option<bool>) -> TrackedEvent {
-        TrackedEvent { event, can_act }
+        TrackedEvent {
+            event,
+            can_act,
+            asked_in: None,
+        }
+    }
+
+    /// A bot behind the table catches up under autoplay: a decision that is
+    /// over is not thought about, and its event goes along with the next one.
+    #[tokio::test]
+    async fn a_decision_that_is_over_is_skipped_under_autoplay_only() {
+        use crate::autoplay::budget::{new_shared, AskedIn, BudgetSource, TimeBudget};
+        for (autoplay, asked) in [(true, vec![2]), (false, vec![1, 1])] {
+            let (mut mgr, calls, mut answers, _, _) = manager_with_mock(vec![]);
+            mgr.config.write().await.autoplay.enabled = autoplay;
+            let slot = new_shared();
+            *slot.write().unwrap() = Some(TimeBudget {
+                fixed_ms: 5_000,
+                add_ms: 0,
+                opened_at: Instant::now(),
+                source: BudgetSource::DealTile,
+            });
+            let mut late = tracked(dahai(0), Some(true));
+            late.asked_in = Some(AskedIn::now(&slot));
+            *slot.write().unwrap() = None;
+            mgr.handle_tracked(late).await.unwrap();
+            let mut now = tracked(dahai(1), Some(true));
+            now.asked_in = Some(AskedIn::now(&slot));
+            mgr.handle_tracked(now.clone()).await.unwrap();
+            let sizes: Vec<usize> = calls.lock().await.iter().map(Vec::len).collect();
+            assert_eq!(sizes, asked, "autoplay {autoplay}");
+            let mut last = None;
+            while let Ok(answer) = answers.try_recv() {
+                last = Some(answer);
+            }
+            assert_eq!(last.unwrap().asked_in, now.asked_in, "the answer says what it is to");
+        }
     }
 
     /// Regression (Hora answered with a pass press): an opponent's discard we
@@ -1256,6 +1310,7 @@ mod tests {
         let scripted = BotResponse {
             action: dahai(2),
             meta: None,
+            asked_in: None,
         };
         let (mut mgr, _, mut rx, _, _) = manager_with_mock(vec![scripted.clone()]);
         mgr.handle(dahai(0)).await.unwrap(); // others' dahai → flush
@@ -1754,6 +1809,7 @@ mod tests {
         BotResponse {
             action: MjaiEvent::Reach { actor, pai: None },
             meta: None,
+            asked_in: None,
         }
     }
 
@@ -1765,6 +1821,7 @@ mod tests {
                 tsumogiri: false,
             },
             meta: None,
+            asked_in: None,
         }
     }
 
@@ -1882,6 +1939,7 @@ mod tests {
                 pai: Some("3p".into()),
             },
             meta: None,
+            asked_in: None,
         };
         let (mut mgr, calls, mut resp_rx, _, _) = manager_with_mock(vec![prefilled]);
         mgr.config.write().await.autoplay.enabled = true;

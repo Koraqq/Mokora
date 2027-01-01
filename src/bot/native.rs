@@ -288,6 +288,7 @@ impl BotRunner for NativeBot {
             return Ok(BotResponse {
                 action: MjaiEvent::None,
                 meta: None,
+                asked_in: None,
             });
         }
 
@@ -299,6 +300,7 @@ impl BotRunner for NativeBot {
                 return Ok(BotResponse {
                     action: MjaiEvent::None,
                     meta: None,
+                    asked_in: None,
                 })
             }
         };
@@ -311,6 +313,7 @@ impl BotRunner for NativeBot {
         Ok(BotResponse {
             action,
             meta: with_danger(meta, danger),
+            asked_in: None,
         })
     }
 

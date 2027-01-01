@@ -65,6 +65,9 @@ pub struct TrackedEvent {
     /// or no seat tagged (observer / replay). Consumers treat that as "no
     /// opinion" and fall back to their own policy rather than going silent.
     pub can_act: Option<bool>,
+    /// The decision window open as the event was applied (Majsoul), so the
+    /// bot's answer can be told from one that came too late.
+    pub asked_in: Option<crate::autoplay::budget::AskedIn>,
 }
 
 /// Post-tracker fan-out: each event re-emitted *after* the `GameTracker`

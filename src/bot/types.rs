@@ -31,6 +31,9 @@ pub struct BotResponse {
     pub action: MjaiEvent,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<serde_json::Value>,
+    /// The decision window it answers, filled in by the bot manager.
+    #[serde(skip)]
+    pub asked_in: Option<crate::autoplay::budget::AskedIn>,
 }
 
 #[cfg(test)]
@@ -83,6 +86,7 @@ mod tests {
                 tsumogiri: true,
             },
             meta: None,
+            asked_in: None,
         };
         let out = serde_json::to_string(&resp).unwrap();
         assert!(

@@ -23,6 +23,7 @@ pub(super) async fn start(hub: &Hub, account: &Arc<Account>) -> Vec<JoinHandle<(
         state.game_tracker.clone(),
         state.mjai_bus.subscribe(),
         Some(state.post_tracker_bus.clone()),
+        Some(state.autoplay_context.time_budget.clone()),
     )));
     tasks.push(spawn(analysis::runner::drive_loop(
         state.post_tracker_bus.subscribe(),

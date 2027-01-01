@@ -85,6 +85,9 @@ struct ManagerState {
     /// Decisions in a row where the client accepted nothing we pressed.
     /// Reset by any input the client does accept.
     dead_clicks: u32,
+    /// The game has ended and no other has begun: whatever the bot still has
+    /// to say is about a table that is gone.
+    game_over: bool,
     /// Whether autoplay was on when last looked at, to see it being switched on.
     was_enabled: bool,
     /// The decision window autoplay last planned a bot answer for (see
@@ -206,11 +209,20 @@ impl AutoplayManager {
         }
     }
 
+    /// Whether an answer is about a decision, or a game, that is over.
+    fn too_late(&self, resp: &BotResponse) -> bool {
+        self.state.game_over || resp.asked_in.as_ref().is_some_and(|w| w.is_over())
+    }
+
     async fn handle_bot_response(&mut self, resp: BotResponse) {
         // Re-read config every iteration so `cfg.autoplay.enabled` can be
         // toggled at runtime via the Settings UI without restarting.
         let cfg_guard = self.cfg.read().await;
         if !cfg_guard.autoplay.enabled {
+            return;
+        }
+        if self.too_late(&resp) {
+            info!("autoplay: {:?} came too late; not played", resp.action);
             return;
         }
         let cfg = cfg_guard.autoplay.majsoul.clone();
@@ -442,7 +454,9 @@ impl AutoplayManager {
             // runs to timeout. A page reload reconnects into the hand
             // through the bridge's GameRestore path, so the way out costs a
             // reconnect rather than the game.
-            if registered {
+            if registered || !self.ctx.lobby.in_game() {
+                // (Nothing is taken at a table that has ended, either: that
+                // is no reason to reload the results.)
                 self.state.dead_clicks = 0;
             } else {
                 self.state.dead_clicks += 1;
@@ -668,7 +682,11 @@ impl AutoplayManager {
                 self.state.cached_our_seat = seat;
             }
             MjaiEvent::EndGame { .. } => {
-                self.state = ManagerState::default();
+                self.state = ManagerState {
+                    was_enabled: self.state.was_enabled,
+                    game_over: true,
+                    ..ManagerState::default()
+                };
             }
             MjaiEvent::StartKyoku { .. } | MjaiEvent::EndKyoku => {
                 // Per-kyoku reset: keep last seen rect cache and cached seat,
@@ -935,6 +953,7 @@ mod tests {
             .send(BotResponse {
                 action: MjaiEvent::None,
                 meta: None,
+                asked_in: None,
             })
             .unwrap();
         mjai_tx.send(MjaiEvent::EndKyoku).unwrap();
@@ -964,6 +983,53 @@ mod tests {
             crate::event_bus::notify_bus(),
             std::env::temp_dir(),
         )
+    }
+
+    /// As it happened on 2027-01-01, on a computer at 100%: answers that came
+    /// after the game went out over its results, and then reloaded them.
+    #[test]
+    fn an_answer_to_a_decision_that_is_over_is_not_played() {
+        use crate::autoplay::budget::{new_shared, AskedIn, BudgetSource, TimeBudget};
+        let slot = new_shared();
+        let open = |source| {
+            *slot.write().unwrap() = Some(TimeBudget {
+                fixed_ms: 5_000,
+                add_ms: 20_000,
+                opened_at: Instant::now(),
+                source,
+            });
+        };
+        let answer = |asked_in| BotResponse {
+            action: MjaiEvent::None,
+            meta: None,
+            asked_in,
+        };
+        let mut m = make_manager();
+        open(BudgetSource::DealTile);
+        let first = answer(Some(AskedIn::now(&slot)));
+        assert!(!m.too_late(&first), "it is still our turn");
+        std::thread::sleep(Duration::from_millis(2));
+        open(BudgetSource::DiscardTile);
+        assert!(m.too_late(&first), "another decision is open now");
+        let second = answer(Some(AskedIn::now(&slot)));
+        assert!(!m.too_late(&second));
+        *slot.write().unwrap() = None;
+        assert!(m.too_late(&second), "none is");
+
+        // Without a time limit there is no window to go by, but the game's end.
+        let untimed = answer(Some(AskedIn::now(&slot)));
+        assert!(!m.too_late(&untimed) && !m.too_late(&answer(None)));
+        m.handle_mjai_event(&MjaiEvent::terminated_game());
+        assert!(m.too_late(&untimed) && m.too_late(&answer(None)));
+        m.handle_mjai_event(&MjaiEvent::StartGame {
+            names: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            kyoku_first: None,
+            aka_flag: None,
+            id: Some(1),
+            num_players: 4,
+            game_meta: None,
+        });
+        assert!(!m.too_late(&untimed));
     }
 
     /// Regression: `cached_our_seat` must be populated immediately when

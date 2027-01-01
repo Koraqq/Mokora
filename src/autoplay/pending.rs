@@ -45,11 +45,8 @@ pub async fn record(ctx: Arc<AutoplayContext>, bus: BotResponseBus) {
     loop {
         match rx.recv().await {
             Ok(response) => {
-                let window = ctx.time_budget.read().ok().and_then(|g| *g);
-                let kept = window.map(|w| LastDecision {
-                    response,
-                    opened_at: w.opened_at,
-                });
+                let window = response.asked_in.as_ref().and_then(|w| w.opened_at());
+                let kept = window.map(|opened_at| LastDecision { response, opened_at });
                 if let Ok(mut slot) = ctx.last_decision.lock() {
                     *slot = kept;
                 }
@@ -81,6 +78,7 @@ mod tests {
             response: BotResponse {
                 action: MjaiEvent::None,
                 meta: None,
+                asked_in: None,
             },
             opened_at: w.opened_at,
         }

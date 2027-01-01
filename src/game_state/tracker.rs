@@ -26,6 +26,7 @@
 //! layer is intentionally not wired in this round — the tracker is
 //! ready to be exposed when the frontend needs it.
 
+use crate::autoplay::budget::{AskedIn, SharedTimeBudget};
 use crate::event_bus::TrackedEvent;
 use crate::game_state::convert;
 use crate::game_state::score::{evaluate_hora_3p, evaluate_hora_4p};
@@ -517,25 +518,28 @@ pub fn spawn_with_post(
 ) -> Arc<Mutex<GameTracker>> {
     let tracker = new_handle();
     let cloned = tracker.clone();
-    tokio::spawn(async move { drive_loop(cloned, rx, post).await });
+    tokio::spawn(async move { drive_loop(cloned, rx, post, None).await });
     tracker
 }
 
 /// Drive the tracker loop on the current task. Returns when the
 /// broadcast channel closes. Use this when you want to spawn the loop
-/// on a runtime that isn't accessible at construction time.
+/// on a runtime that isn't accessible at construction time. `budget` is the
+/// account's decision-window slot, noted with each event passed on.
 pub async fn drive_loop(
     tracker: Arc<Mutex<GameTracker>>,
     rx: broadcast::Receiver<MokoraEvent>,
     post: Option<broadcast::Sender<TrackedEvent>>,
+    budget: Option<SharedTimeBudget>,
 ) {
-    run(tracker, rx, post).await
+    run(tracker, rx, post, budget).await
 }
 
 async fn run(
     tracker: Arc<Mutex<GameTracker>>,
     mut rx: broadcast::Receiver<MokoraEvent>,
     post: Option<broadcast::Sender<TrackedEvent>>,
+    budget: Option<SharedTimeBudget>,
 ) {
     info!("game tracker subscribed to MJAI bus");
     loop {
@@ -559,7 +563,11 @@ async fn run(
                 };
                 if let Some(p) = &post {
                     // Receiver may have lagged or no-one subscribed yet — ignore.
-                    let _ = p.send(TrackedEvent { event: ev, can_act });
+                    let _ = p.send(TrackedEvent {
+                        event: ev,
+                        can_act,
+                        asked_in: budget.as_ref().map(AskedIn::now),
+                    });
                 }
             }
             Err(broadcast::error::RecvError::Lagged(n)) => {

@@ -67,6 +67,47 @@ impl TimeBudget {
 /// Shared slot: bridge writes, autoplay manager reads.
 pub type SharedTimeBudget = Arc<RwLock<Option<TimeBudget>>>;
 
+/// The decision a game event opened (or that none was open), kept with the event
+/// and with the bot's answer to it. On a busy computer the answer can come after
+/// the table has gone on; it is worth nothing then, and pressing it would press
+/// whatever is on the screen by now.
+#[derive(Debug, Clone)]
+pub struct AskedIn {
+    slot: SharedTimeBudget,
+    opened_at: Option<Instant>,
+}
+
+impl AskedIn {
+    /// The window open now.
+    pub fn now(slot: &SharedTimeBudget) -> Self {
+        Self {
+            slot: slot.clone(),
+            opened_at: open_in(slot),
+        }
+    }
+
+    /// Its identity: when it opened.
+    pub fn opened_at(&self) -> Option<Instant> {
+        self.opened_at
+    }
+
+    /// Whether the table has gone on since. (A table without a time limit never
+    /// has a window here, so nothing is ever said to be over on one.)
+    pub fn is_over(&self) -> bool {
+        open_in(&self.slot) != self.opened_at
+    }
+}
+
+impl PartialEq for AskedIn {
+    fn eq(&self, other: &Self) -> bool {
+        self.opened_at == other.opened_at
+    }
+}
+
+fn open_in(slot: &SharedTimeBudget) -> Option<Instant> {
+    slot.read().ok().and_then(|g| g.map(|b| b.opened_at))
+}
+
 /// Fresh empty slot.
 pub fn new_shared() -> SharedTimeBudget {
     Arc::new(RwLock::new(None))
