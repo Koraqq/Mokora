@@ -464,6 +464,19 @@
     }
   },
   "tile": {
+    "bot_row": {
+      "discard": "打牌",
+      "riichi": "立直",
+      "pon": "碰",
+      "chi": "吃",
+      "kan": "大明槓",
+      "ankan": "暗槓",
+      "kakan": "加槓",
+      "hora": "和了",
+      "ryukyoku": "流局",
+      "kita": "拔北",
+      "pass": "略過"
+    },
     "header": "對局",
     "header_full_title": "對局標頭",
     "player_0": "玩家 1",
@@ -1047,6 +1060,19 @@
       "section_planned": "預計更新"
     },
     "entries": {
+      "v0_2_6": {
+        "title": "四麻 Mora 加強與穩定性更新",
+        "mora_yonma": "四麻 Mora 小幅加強。",
+        "history_buttons": "新增返回鍵與往前鍵。",
+        "driver_progress": "新增雀魂 Steam 版的低風險模式下載進度。",
+        "web_pages": "修正網頁版雀魂無法開啟網頁的問題。",
+        "driver_download": "修正無法下載低風險模式的問題。",
+        "share_import": "修正匯入分享失敗時，舊的分享資料會消失的問題。",
+        "settings_draft": "修正尚未儲存的設定可能被還原的問題。",
+        "log_privacy": "加強紀錄檔的隱私保護。",
+        "steam_full_auto": "雀魂 Steam 版和麻雀一番街的全自動。",
+        "game_review": "對局覆盤。"
+      },
       "v0_2_5": {
         "title": "支援雀魂 Steam 版",
         "majsoul_steam": "新增雀魂 Steam 版。",

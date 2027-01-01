@@ -464,6 +464,19 @@
     }
   },
   "tile": {
+    "bot_row": {
+      "discard": "打牌",
+      "riichi": "リーチ",
+      "pon": "ポン",
+      "chi": "チー",
+      "kan": "大明槓",
+      "ankan": "暗槓",
+      "kakan": "加槓",
+      "hora": "アガリ",
+      "ryukyoku": "流局",
+      "kita": "北抜き",
+      "pass": "スキップ"
+    },
     "header": "対局",
     "header_full_title": "対局ヘッダー",
     "player_0": "プレイヤー 1",
@@ -1063,6 +1076,19 @@
       "section_planned": "今後の予定"
     },
     "entries": {
+      "v0_2_6": {
+        "title": "四麻 Mora の強化と安定性の向上",
+        "mora_yonma": "四麻 Mora を少し強化しました。",
+        "history_buttons": "「戻る」と「進む」のボタンを追加しました。",
+        "driver_progress": "雀魂 Steam 版の低リスクモードで、ダウンロードの進み具合を表示するようになりました。",
+        "web_pages": "ブラウザ版の雀魂でウェブページを開けない問題を修正しました。",
+        "driver_download": "低リスクモードをダウンロードできない問題を修正しました。",
+        "share_import": "共有データの取り込みに失敗すると、以前の共有データが消える問題を修正しました。",
+        "settings_draft": "保存前の設定が元に戻ることがある問題を修正しました。",
+        "log_privacy": "ログファイルのプライバシー保護を強化しました。",
+        "steam_full_auto": "雀魂 Steam 版と麻雀一番街のフルオート。",
+        "game_review": "対局検討。"
+      },
       "v0_2_5": {
         "title": "雀魂 Steam 版に対応",
         "majsoul_steam": "雀魂 Steam 版を追加しました。",

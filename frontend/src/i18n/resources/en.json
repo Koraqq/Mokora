@@ -464,6 +464,19 @@
     }
   },
   "tile": {
+    "bot_row": {
+      "discard": "Discard",
+      "riichi": "Riichi",
+      "pon": "Pon",
+      "chi": "Chi",
+      "kan": "Kan",
+      "ankan": "Ankan",
+      "kakan": "Kakan",
+      "hora": "Hora",
+      "ryukyoku": "Ryukyoku",
+      "kita": "Kita",
+      "pass": "Pass"
+    },
     "header": "Game",
     "header_full_title": "Game Header",
     "player_0": "Player 1",
@@ -1047,6 +1060,19 @@
       "section_planned": "Planned"
     },
     "entries": {
+      "v0_2_6": {
+        "title": "A stronger four-player Mora and better stability",
+        "mora_yonma": "Made the four-player Mora slightly stronger.",
+        "history_buttons": "Added back and forward buttons.",
+        "driver_progress": "Added download progress for the lower-risk mode of Mahjong Soul on Steam.",
+        "web_pages": "Fixed the web version of Mahjong Soul being unable to open web pages.",
+        "driver_download": "Fixed the lower-risk mode failing to download.",
+        "share_import": "Fixed an earlier share disappearing when importing a new one failed.",
+        "settings_draft": "Fixed settings that were not saved yet sometimes being reverted.",
+        "log_privacy": "Improved privacy protection in log files.",
+        "steam_full_auto": "Full auto for the Steam version of Mahjong Soul and for Riichi City.",
+        "game_review": "Game review."
+      },
       "v0_2_5": {
         "title": "Mahjong Soul on Steam",
         "majsoul_steam": "Added the Steam version of Mahjong Soul.",

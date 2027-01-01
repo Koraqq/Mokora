@@ -62,6 +62,16 @@ export type AnnouncementEntry = {
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
   {
+    id: 'v0_2_6',
+    date: '2027-01-01',
+    version: '0.2.6',
+    notes: {
+      added: ['mora_yonma', 'history_buttons', 'driver_progress'],
+      fixed: ['web_pages', 'driver_download', 'share_import', 'settings_draft', 'log_privacy'],
+      planned: ['steam_full_auto', 'game_review'],
+    },
+  },
+  {
     id: 'v0_2_5',
     date: '2026-12-30',
     version: '0.2.5',
