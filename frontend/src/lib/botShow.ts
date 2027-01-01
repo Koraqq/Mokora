@@ -24,6 +24,28 @@ export function pickShow(meta: unknown): ShowMeta | null {
   return show as ShowMeta
 }
 
+/** The built-in bots' row labels (`bot::native`), by the name of each in the
+ *  interface's language. A bot of the player's own may label as it likes. */
+const ROW_LABELS: Record<string, string> = {
+  Discard: 'discard',
+  Riichi: 'riichi',
+  Pon: 'pon',
+  Chi: 'chi',
+  Kan: 'kan',
+  Ankan: 'ankan',
+  Kakan: 'kakan',
+  Hora: 'hora',
+  Ryukyoku: 'ryukyoku',
+  Kita: 'kita',
+  Pass: 'pass',
+}
+
+/** The i18n key of a built-in bot's row label; null for any other. */
+export function rowLabelKey(label: string | null | undefined): string | null {
+  const name = label && Object.hasOwn(ROW_LABELS, label) ? ROW_LABELS[label] : undefined
+  return name ? `tile.bot_row.${name}` : null
+}
+
 /** A row is worth a line only if it has something to draw. */
 export function hasContent(it: ShowItem): boolean {
   return Boolean(it.label || it.tiles || (it.pais && it.pais.length))

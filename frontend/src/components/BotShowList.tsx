@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Mahgen } from '@/components/Mahgen'
-import { hexToRgba } from '@/lib/botShow'
+import { hexToRgba, rowLabelKey } from '@/lib/botShow'
 import { mjaiToMahgen } from '@/lib/tileIdx'
 import { cn } from '@/lib/utils'
 import type { ShowItem } from '@/types'
@@ -32,6 +33,7 @@ type Props = {
 }
 
 export function BotShowList({ items, containerRef, variant = 'tile', className }: Props) {
+  const { t } = useTranslation()
   const overlay = variant === 'overlay'
   if (variant === 'row') return <ShowRow items={items} containerRef={containerRef} className={className} />
 
@@ -42,6 +44,7 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
     >
       {items.map((it, i) => {
         const seq = it.tiles ?? (it.pais ? mjaiToMahgen(it.pais) : '')
+        const labelKey = rowLabelKey(it.label)
         return (
           <li
             key={i}
@@ -69,7 +72,7 @@ export function BotShowList({ items, containerRef, variant = 'tile', className }
             )}
             <div className="flex min-w-0 flex-1 flex-col">
               {it.label && (
-                <span className="truncate text-sm text-foreground">{it.label}</span>
+                <span className="truncate text-sm text-foreground">{labelKey ? t(labelKey) : it.label}</span>
               )}
               {it.note && (
                 <span className="truncate text-[10px] text-muted-foreground">{it.note}</span>

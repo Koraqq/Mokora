@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { hexToRgba, pickShow, visibleItems } from './botShow'
+import { hexToRgba, pickShow, rowLabelKey, visibleItems } from './botShow'
 import type { ShowItem, ShowMeta } from '@/types'
 
 const row = (label: string, pais?: string[]): ShowItem => ({ label, pais, value: '50%' })
@@ -89,5 +89,15 @@ describe('hexToRgba', () => {
     expect(hexToRgba(undefined, 0.1)).toBeUndefined()
     expect(hexToRgba('red', 0.1)).toBeUndefined()
     expect(hexToRgba('#abc', 0.1)).toBeUndefined()
+  })
+})
+
+describe('rowLabelKey', () => {
+  it('names the built-in bots rows, and leaves other bots their own words', () => {
+    expect(rowLabelKey('Discard')).toBe('tile.bot_row.discard')
+    expect(rowLabelKey('Pass')).toBe('tile.bot_row.pass')
+    expect(rowLabelKey('Safe tile')).toBeNull()
+    expect(rowLabelKey('toString')).toBeNull()
+    expect(rowLabelKey(undefined)).toBeNull()
   })
 })

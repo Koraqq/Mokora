@@ -39,6 +39,13 @@ void i18n
     },
   })
 
+// The page's language picks the font of Chinese and Japanese text (`index.css`).
+const nameLanguage = (lang: string) => {
+  document.documentElement.lang = lang
+}
+if (i18n.resolvedLanguage) nameLanguage(i18n.resolvedLanguage)
+i18n.on('languageChanged', nameLanguage)
+
 // Accounts opened later start in the language chosen here (the backend keeps it
 // for them; each account's interface has storage of its own).
 if (HAS_TAURI) {

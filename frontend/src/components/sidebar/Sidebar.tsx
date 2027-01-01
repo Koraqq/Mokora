@@ -41,6 +41,10 @@ export function Sidebar() {
     if (!isNarrow) setDrawerOpen(false)
   }, [isNarrow, setDrawerOpen])
 
+  // Gone with the page (the play screen has none), it never hears the pointer
+  // leave, and would come back held open.
+  useEffect(() => () => setIsHover(false), [setIsHover])
+
   useEffect(() => {
     if (!isNarrow || !isDrawerOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
