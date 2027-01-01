@@ -20,11 +20,17 @@
 //! in its raw bytes, so capture backends drop those bytes too — see
 //! [`crate::bridge::ParseResult::redacted`].
 //!
-//! The switch is process-wide (an atomic, set from config at startup and on
-//! every save) because the bridges that read it are built deep inside the
-//! capture backends, which take no config of their own.
+//! A credential can also sit inside a text: an address's query, a body that is
+//! JSON or a form, a line of the app log. [`mask_secrets`] finds one there by
+//! the name before it, and every line on its way into a log goes through
+//! [`line`] and [`field`], whoever wrote it.
+//!
+//! The switch is process-wide (an atomic, set at startup and on every save):
+//! the bridges that read it are built deep inside the capture backends, which
+//! take no config of their own, and all accounts write into one log.
 
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -52,6 +58,41 @@ const SECRET_KEYS: &[&str] = &[
     "nsa_token",
     "uid",
 ];
+
+/// Names whose value is a credential wherever they turn up in a text,
+/// lower-case and without `_` and `-` (so `accessToken` is one too).
+const SECRET_WORDS: &[&str] = &[
+    "accesstoken",
+    "apikey",
+    "authorization",
+    "authtoken",
+    "clientsecret",
+    "connecttoken",
+    "cookie",
+    "idtoken",
+    "newpassword",
+    "nsatoken",
+    "oldpassword",
+    "passwd",
+    "password",
+    "proxyauthorization",
+    "refreshtoken",
+    "securetoken",
+    "sessionid",
+    "sessiontoken",
+    "setcookie",
+    "token",
+];
+
+/// Names that are one only as a query's parameter or a JSON name: in a
+/// sentence (`exit code: 1`) they are ordinary words.
+const SECRET_PARAMS: &[&str] = &["code", "secret", "sid", "uid"];
+
+/// Of [`SECRET_WORDS`], the ones with a value of several words.
+const SECRET_LINES: &[&str] = &["authorization", "cookie", "proxyauthorization", "setcookie"];
+
+/// The longest of those names, with what may stand between its words.
+const LONGEST_NAME: usize = 24;
 
 /// Field names that say who a player is: a number or a text, or a list of
 /// them. Zero is no one (a computer player) and stays. `account` is also the
@@ -100,7 +141,8 @@ pub fn header_value(name: &str, value: String) -> String {
 }
 
 fn mask_header(on: bool, name: &str, value: String) -> String {
-    let secret = SECRET_HEADERS.iter().any(|h| name.eq_ignore_ascii_case(h));
+    let secret = SECRET_HEADERS.iter().any(|h| name.eq_ignore_ascii_case(h))
+        || name.to_ascii_lowercase().ends_with("token");
     if on && secret && !value.is_empty() {
         MASK.to_string()
     } else {
@@ -220,14 +262,176 @@ fn follows_account_id(before: &[u8]) -> bool {
     rest.len() < before.len() && rest.ends_with(b"account_id")
 }
 
-/// `text` with the e-mail addresses and account IDs in it masked.
+/// `name` as [`SECRET_WORDS`] has them; `None` for one too long to be there.
+fn plain_name(name: &str) -> Option<String> {
+    (name.len() <= LONGEST_NAME).then(|| {
+        name.chars()
+            .filter(|c| !matches!(c, '_' | '-'))
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    })
+}
+
+/// How long the quote `b` starts with is: `"`, `'`, one escaped any number of
+/// times (`\\"`), or `%22`.
+fn quote_len(b: &[u8]) -> usize {
+    if b.starts_with(b"%22") {
+        return 3;
+    }
+    let slashes = b.iter().take_while(|&&c| c == b'\\').count();
+    match b.get(slashes) {
+        Some(b'"') => slashes + 1,
+        Some(b'\'') if slashes == 0 => 1,
+        _ => 0,
+    }
+}
+
+fn spaces(b: &[u8]) -> usize {
+    b.iter().take_while(|&&c| c == b' ').count()
+}
+
+/// Where the value of the name that ends at `end` is in `b`, and whether the
+/// name was quoted. `None` when no value follows.
+fn value_after(b: &[u8], end: usize, whole_line: bool) -> Option<(usize, usize, bool)> {
+    let mut at = end;
+    let closed = quote_len(&b[at..]);
+    at += closed;
+    at += spaces(&b[at..]);
+    let encoded = match &b[at..] {
+        [b'=' | b':', ..] => {
+            at += 1;
+            false
+        }
+        [b'%', b'3', b'A' | b'a' | b'D' | b'd', ..] => {
+            at += 3;
+            true
+        }
+        _ => return None,
+    };
+    at += spaces(&b[at..]);
+    if b[at..].starts_with(b"Some(") {
+        at += 5;
+    }
+    let quote = quote_len(&b[at..]);
+    if quote > 0 {
+        let mark = &b[at..at + quote];
+        let from = at + quote;
+        let to = b[from..]
+            .windows(quote)
+            .position(|w| w == mark)
+            .map_or(b.len(), |n| from + n);
+        return Some((from, to, closed > 0));
+    }
+    if matches!(b.get(at), Some(b'{' | b'[')) {
+        return None;
+    }
+    let ends = |rest: &[u8]| match rest {
+        [b'\r' | b'\n' | b'"', ..] => true,
+        _ if whole_line => false,
+        [b'%', b'2', b'6' | b'2' | b'C' | b'c', ..] | [b'%', b'7', b'D' | b'd', ..] => encoded,
+        [c, ..] => c.is_ascii_whitespace() || b"&',;<>{})]#\\".contains(c),
+        [] => true,
+    };
+    let to = (at..b.len()).find(|&n| ends(&b[n..])).unwrap_or(b.len());
+    Some((at, to, closed > 0))
+}
+
+/// Not a credential: nothing, a flag, a count, or one masked already.
+fn says_nothing(value: &str) -> bool {
+    matches!(value, "" | MASK | "true" | "false" | "null" | "None" | "undefined")
+        || value.len() < 4 && value.bytes().all(|c| c.is_ascii_digit())
+}
+
+/// `text` with every credential in it masked that has its name before it: in
+/// an address's query, a form, JSON (escaped or percent-encoded or not) or a
+/// plain line. `None` when it holds none.
+fn mask_secrets(text: &str) -> Option<String> {
+    let b = text.as_bytes();
+    if !b.iter().any(|c| matches!(c, b'=' | b':' | b'%')) {
+        return None;
+    }
+    let word = |c: &u8| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-');
+    let mut out = String::new();
+    let (mut done, mut at) = (0, 0);
+    while at < b.len() {
+        if let [b'%', x, y, ..] = &b[at..] {
+            if x.is_ascii_hexdigit() && y.is_ascii_hexdigit() {
+                at += 3;
+                continue;
+            }
+        }
+        if !word(&b[at]) {
+            at += 1;
+            continue;
+        }
+        let end = at + b[at..].iter().take_while(|c| word(c)).count();
+        let asked = matches!(at.checked_sub(1).map(|n| b[n]), Some(b'?' | b'&'))
+            || at >= 3 && matches!(&b[at - 3..at], b"%26" | b"%3F" | b"%3f");
+        let name = plain_name(&text[at..end]);
+        at = end;
+        let Some(name) = name else { continue };
+        let (always, param) =
+            (SECRET_WORDS.contains(&&*name), SECRET_PARAMS.contains(&&*name));
+        if !always && !param {
+            continue;
+        }
+        let Some((from, to, quoted)) = value_after(b, end, SECRET_LINES.contains(&&*name)) else {
+            continue;
+        };
+        let value = &text[from..to];
+        // An error's `code` is a number.
+        let number = name == "code" && value.bytes().all(|c| c.is_ascii_digit());
+        if !(always || asked || quoted) || number || says_nothing(value) {
+            continue;
+        }
+        out.push_str(&text[done..from]);
+        out.push_str(MASK);
+        done = to;
+        at = to;
+    }
+    (done > 0).then(|| out + &text[done..])
+}
+
+/// `text` with the credentials, e-mail addresses and account IDs in it masked.
 fn mask_text(text: &str) -> Option<String> {
-    let mailed = if text.contains('@') { mask_emails(text) } else { None };
-    mask_ids(mailed.as_deref().unwrap_or(text)).or(mailed)
+    let secret = mask_secrets(text);
+    let now = secret.as_deref().unwrap_or(text);
+    let mailed = if now.contains('@') { mask_emails(now) } else { None };
+    let now = mailed.as_deref().unwrap_or(now);
+    mask_ids(now).or(mailed).or(secret)
+}
+
+/// A line as it may be written into a log.
+pub fn line(text: &str) -> Cow<'_, str> {
+    if !enabled() {
+        return Cow::Borrowed(text);
+    }
+    match mask_text(text) {
+        Some(masked) => Cow::Owned(masked),
+        None => Cow::Borrowed(text),
+    }
+}
+
+/// The same for the value a log event carries under `name`.
+pub fn field(name: &str, value: &mut Value) {
+    if !enabled() {
+        return;
+    }
+    if is_secret(name, value) {
+        hide(value);
+    } else if let Value::String(s) = value {
+        if let Cow::Owned(masked) = line(s) {
+            *s = masked;
+        }
+    } else {
+        mask(value);
+    }
 }
 
 fn is_secret(key: &str, value: &Value) -> bool {
-    SECRET_KEYS.contains(&key) && value.as_str().is_some_and(|s| !s.is_empty())
+    value.as_str().is_some_and(|s| !s.is_empty())
+        && (SECRET_KEYS.contains(&key)
+            || plain_name(key).is_some_and(|k| SECRET_WORDS.contains(&&*k)))
         || IDENTITY_KEYS.contains(&key) && names_someone(value)
 }
 
@@ -382,6 +586,63 @@ mod tests {
         for text in ["", "account_id=0", "t=1700000001", "1000000030", "account_id_100000005x"] {
             assert_eq!(mask_text(text), None, "{text}");
         }
+    }
+
+    /// Every shape a credential takes inside a text, and what is around it stays.
+    #[test]
+    fn a_credential_is_masked_inside_any_text() {
+        for (text, masked) in [
+            ("https://a.example/x?token=FAKE-1&v=2", "https://a.example/x?token=***&v=2"),
+            ("https://a.example/x?v=2&accessToken=FAKE%2F1#top", "https://a.example/x?v=2&accessToken=***#top"),
+            ("https://a.example/cb?code=EAAfake&uid=12345678", "https://a.example/cb?code=***&uid=***"),
+            ("password=fake1234&type=0", "password=***&type=0"),
+            (r#"{"access_token":"FAKE 1","type":0}"#, r#"{"access_token":"***","type":0}"#),
+            (r#"{"a": {"code" : "EAAfake"}}"#, r#"{"a": {"code" : "***"}}"#),
+            (r#"{"data":"{\"token\":\"FAKE\",\"n\":1}"}"#, r#"{"data":"{\"token\":\"***\",\"n\":1}"}"#),
+            ("d=%7B%22token%22%3A%22FAKE%22%2C%22n%22%3A1%7D", "d=%7B%22token%22%3A%22***%22%2C%22n%22%3A1%7D"),
+            (r#"Login { access_token: "FAKE", kind: 1 }"#, r#"Login { access_token: "***", kind: 1 }"#),
+            (r#"password: Some("FAKE"), x: 1"#, r#"password: Some("***"), x: 1"#),
+            ("Authorization: Bearer FAKE.abc", "Authorization: ***"),
+            ("args: --token=FAKE --x", "args: --token=*** --x"),
+            ("token=\u{4e2d}FAKE\u{6587} \u{5b8c}", "token=*** \u{5b8c}"),
+        ] {
+            assert_eq!(mask_text(text).as_deref(), Some(masked), "{text}");
+            assert_eq!(mask_text(masked), None, "twice: {text}");
+        }
+        for text in [
+            "",
+            "exit code: abnormal",
+            "ended with code=0xc0000005",
+            r#"{"error":{"code":1004}}"#,
+            r#"{"gen_access_token":"yes"}"#,
+            "token: None",
+            "?code=109&x=1",
+            "password",
+            "\u{5bc6}\u{78bc}=\u{4e2d}",
+            "tokens: 128 of them",
+            "100%",
+            "token%",
+            r#""token":{"a":1}"#,
+        ] {
+            assert_eq!(mask_text(text), None, "{text}");
+        }
+        let body = json!({ "url": "/login?token=FAKE", "body": { "text": "{\"password\":\"FAKE\"}" } });
+        assert!(!redact(&body).unwrap().to_string().contains("FAKE"));
+        assert_eq!(redact(&json!({ "refreshToken": "FAKE" })).unwrap()["refreshToken"], MASK);
+        assert_eq!(mask_header(true, "X-Access-Token", "FAKE".into()), MASK);
+    }
+
+    #[test]
+    fn what_a_log_event_carries_is_masked() {
+        let mut token = json!("FAKE");
+        field("token", &mut token);
+        assert_eq!(token, MASK);
+        let mut url = json!("/x?token=FAKE&n=1");
+        field("url", &mut url);
+        assert_eq!(url, "/x?token=***&n=1");
+        let mut n = json!(3);
+        field("seat", &mut n);
+        assert_eq!(n, 3);
     }
 
     /// Nothing to hide ⇒ no copy; an empty token or a flag that merely

@@ -69,9 +69,10 @@ where
         if let (Some(file), Some(line)) = (meta.file(), meta.line()) {
             write!(writer, " {file}:{line}")?;
         }
-        write!(writer, ": ")?;
-        ctx.field_format().format_fields(writer.by_ref(), event)?;
-        writeln!(writer)
+        // Whoever wrote it: nothing that opens an account gets into a file.
+        let mut said = String::new();
+        ctx.field_format().format_fields(Writer::new(&mut said), event)?;
+        writeln!(writer, ": {}", crate::bridge::redact::line(&said))
     }
 }
 

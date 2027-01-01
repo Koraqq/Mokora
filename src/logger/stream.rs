@@ -149,6 +149,10 @@ where
         let meta = event.metadata();
         let mut visitor = FieldVisitor::new();
         event.record(&mut visitor);
+        for (name, value) in &mut visitor.fields {
+            crate::bridge::redact::field(name, value);
+        }
+        let message = visitor.message.unwrap_or_default();
 
         let entry = LogEntry {
             ts_ms: Local::now().timestamp_millis(),
@@ -156,7 +160,7 @@ where
             target: meta.target().to_string(),
             file: meta.file().map(|s| s.to_string()),
             line: meta.line(),
-            message: visitor.message.unwrap_or_default(),
+            message: crate::bridge::redact::line(&message).into_owned(),
             fields: visitor.fields,
         };
 

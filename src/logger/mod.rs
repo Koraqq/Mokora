@@ -89,6 +89,7 @@ mod tests {
         for n in 0..5000 {
             tracing::info!("line {n} of far more than a pipe holds");
         }
+        tracing::info!(token = "FAKE-1", "asked https://a.example/?token=FAKE-2&n=1");
         let _ = std::thread::spawn(|| panic!("said in the log")).join();
     }
 
@@ -118,6 +119,11 @@ mod tests {
         let run = std::fs::read_dir(dir.path()).unwrap().next().unwrap().unwrap();
         let log = std::fs::read_to_string(run.path().join("all.log")).unwrap();
         assert!(log.contains("line 4999 of") && log.contains("said in the log"));
+        // Whatever a line says, no credential is written down.
+        let events = std::fs::read_to_string(run.path().join("all.jsonl")).unwrap();
+        for written in [&log, &events] {
+            assert!(written.contains("?token=***&n=1") && !written.contains("FAKE"));
+        }
     }
 
     #[test]
