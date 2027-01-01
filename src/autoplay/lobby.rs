@@ -340,6 +340,11 @@ impl LobbyWatch {
         }
     }
 
+    /// Nobody is logged in any more.
+    pub fn forget_account(&self) {
+        self.lock().account = None;
+    }
+
     /// `(account_id, nickname)` of the logged-in account, once known.
     pub fn account(&self) -> Option<(u64, String)> {
         self.lock().account.clone()

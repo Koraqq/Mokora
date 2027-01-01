@@ -144,6 +144,41 @@ pub(crate) fn is_autoplay_target_url(ws_url: &str) -> bool {
     AUTOPLAY_HOST_HINTS.iter().any(|h| ws_url.contains(h))
 }
 
+/// How long the game's page may be without a connection to its server before
+/// nobody is logged in there. It reconnects within seconds when a connection
+/// drops; once the server has logged the player out (idle for too long, or a
+/// login elsewhere) it opens none at all.
+const LOGGED_OUT_AFTER: Duration = Duration::from_secs(15);
+
+/// A page's open WebSockets, and since when it has had none.
+#[derive(Default)]
+struct Sockets {
+    open: HashSet<String>,
+    none_since: Option<tokio::time::Instant>,
+}
+
+impl Sockets {
+    /// One was opened, or is seen in use: those from before the page was
+    /// attached to are only known by their frames.
+    fn in_use(&mut self, id: &str) {
+        if !self.open.contains(id) {
+            self.open.insert(id.to_string());
+        }
+        self.none_since = None;
+    }
+
+    fn closed(&mut self, id: &str) {
+        if self.open.remove(id) && self.open.is_empty() {
+            self.none_since = Some(tokio::time::Instant::now());
+        }
+    }
+
+    /// When the player counts as logged out, if no connection comes up first.
+    fn logged_out_at(&self) -> Option<tokio::time::Instant> {
+        self.none_since.map(|at| at + LOGGED_OUT_AFTER)
+    }
+}
+
 /// Run the CDP loop until the browser disconnects or an unrecoverable
 /// error occurs. Frames flow through `bridges` into `mjai_bus`, and each
 /// frame is also recorded into `inspector` for the Logs → Inspector tab.
@@ -446,8 +481,30 @@ async fn attach_page(
         .context("subscribe frameResized")?;
 
     let handle = tokio::spawn(async move {
+        let mut sockets = Sockets::default();
         loop {
+            let logged_out_at = sockets.logged_out_at();
             tokio::select! {
+                _ = async {
+                    match logged_out_at {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    sockets.none_since = None;
+                    if let Some(ctx) = &autoplay {
+                        let owns = ctx
+                            .page
+                            .read()
+                            .await
+                            .as_ref()
+                            .is_some_and(|p| p.id() == target_id);
+                        if owns && ctx.lobby.account().is_some() {
+                            info!("the game's page has no connection left: nobody is logged in");
+                            ctx.lobby.forget_account();
+                        }
+                    }
+                }
                 Some(ev) = on_paused.next() => {
                     let url = ev.request.url.clone();
                     // Paused at the request stage, which only the telemetry
@@ -455,6 +512,7 @@ async fn attach_page(
                     answer_paused_request(&page, ev.request_id.clone(), &url).await;
                 }
                 Some(ev) = on_created.next() => {
+                    sockets.in_use(ev.request_id.inner());
                     let key = FlowKey {
                         target: target_id.clone(),
                         request: ev.request_id.inner().clone(),
@@ -508,15 +566,18 @@ async fn attach_page(
                 }
                 Some(ev) = on_recv.next() => {
                     for frame in ready_frames(WsFrame::Down(ev), &mut on_sent, &mut on_recv) {
+                        sockets.in_use(frame.request_id());
                         route_ws_frame(&frame, &target_id, &bridges, &inspector, &mjai_bus);
                     }
                 }
                 Some(ev) = on_sent.next() => {
                     for frame in ready_frames(WsFrame::Up(ev), &mut on_sent, &mut on_recv) {
+                        sockets.in_use(frame.request_id());
                         route_ws_frame(&frame, &target_id, &bridges, &inspector, &mjai_bus);
                     }
                 }
                 Some(ev) = on_closed.next() => {
+                    sockets.closed(ev.request_id.inner());
                     let key = FlowKey {
                         target: target_id.clone(),
                         request: ev.request_id.inner().clone(),
@@ -868,6 +929,26 @@ fn record_frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As it happened on 2027-01-01: the server logged an idle player out, no
+    /// connection came after, and the account still showed as in the lobby.
+    #[test]
+    fn a_page_without_a_connection_for_long_has_nobody_logged_in() {
+        let mut s = Sockets::default();
+        assert!(s.logged_out_at().is_none(), "none seen yet says nothing");
+        s.closed("before");
+        assert!(s.logged_out_at().is_none(), "one from before the page was watched");
+        s.in_use("lobby");
+        s.in_use("probe");
+        s.closed("probe");
+        assert!(s.logged_out_at().is_none(), "another is open");
+        s.closed("lobby");
+        let at = s.logged_out_at().expect("none is left");
+        s.closed("lobby");
+        assert_eq!(s.logged_out_at(), Some(at), "counted from the last one");
+        s.in_use("again");
+        assert!(s.logged_out_at().is_none(), "it reconnected");
+    }
 
     /// A frame event as Chromium sends it, `ts` its monotonic timestamp.
     fn ws_event<T: serde::de::DeserializeOwned>(ts: f64, payload: &str) -> Arc<T> {

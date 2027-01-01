@@ -189,6 +189,7 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
         let url: tauri::Url = url.parse().map_err(tauri::Error::InvalidUrl)?;
         let mut game = WebviewBuilder::new(game_label(&spec.id), WebviewUrl::External(url))
             .focused(false)
+            .on_new_window(|url, _| open_page(&url))
             .additional_browser_args(&args);
         // WebKitGTK has no DevTools port: the game is read by a script of
         // Mokora's in the page instead (see `capture::webkit`).
@@ -227,6 +228,51 @@ pub fn create(app: &AppHandle, spec: &ViewSpec) -> tauri::Result<()> {
         game.show()?;
     }
     Ok(())
+}
+
+/// Where a page the game opens goes.
+#[derive(Debug, PartialEq, Eq)]
+enum Page {
+    /// The player's own browser.
+    Browser,
+    /// A small window of the game's: a sign-in hands its answer back to it.
+    Popup,
+    Nowhere,
+}
+
+/// Sites that sign the player in for the game.
+const SIGN_IN: &[&str] = &["google.com", "facebook.com", "twitter.com", "x.com", "apple.com"];
+
+fn page_for(url: &tauri::Url) -> Page {
+    let of = |host: &str, site: &str| {
+        host.strip_suffix(site).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    };
+    match (url.scheme(), url.host_str()) {
+        ("https", Some(host)) if SIGN_IN.iter().any(|site| of(host, site)) => Page::Popup,
+        ("https" | "http", Some(_)) => Page::Browser,
+        // Opened empty, to be given its address after.
+        ("about", _) => Page::Popup,
+        _ => Page::Nowhere,
+    }
+}
+
+/// The game opens a page (its yearly review, a notice's link). Left alone, the
+/// request would come to nothing.
+fn open_page(url: &tauri::Url) -> tauri::webview::NewWindowResponse<tauri::Wry> {
+    use tauri::webview::NewWindowResponse::{Allow, Deny};
+    let page = page_for(url);
+    // Never the whole address: it may carry a login.
+    tracing::info!("the game opens a page of {}: {page:?}", url.host_str().unwrap_or(url.scheme()));
+    match page {
+        Page::Popup => Allow,
+        Page::Browser => {
+            if let Err(e) = opener::open(url.as_str()) {
+                tracing::warn!("the page was not opened: {e}");
+            }
+            Deny
+        }
+        Page::Nowhere => Deny,
+    }
 }
 
 /// Give a view just made the keyboard, as making it would. Not as part of
@@ -376,6 +422,20 @@ pub fn set_title(app: &AppHandle, title: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_of_the_games_goes_where_it_can_be_used() {
+        let to = |url: &str| page_for(&url.parse().unwrap());
+        assert_eq!(to("https://annual-26.maj-soul.com/zh-cht/#/r"), Page::Browser);
+        assert_eq!(to("http://example.com/"), Page::Browser);
+        assert_eq!(to("https://accounts.google.com/o/oauth2/auth"), Page::Popup);
+        assert_eq!(to("https://x.com/i/oauth2"), Page::Popup);
+        assert_eq!(to("https://notx.com/"), Page::Browser, "only looks like one");
+        assert_eq!(to("about:blank"), Page::Popup);
+        for url in ["file:///C:/Windows/notepad.exe", "ms-settings:about", "javascript:alert(1)", "steam://run/1"] {
+            assert_eq!(to(url), Page::Nowhere, "{url}");
+        }
+    }
 
     #[test]
     fn a_label_names_its_account() {
